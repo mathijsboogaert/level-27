@@ -265,6 +265,7 @@
   // ---- pause menu ----
   function pause() {
     if (Game.mode !== 'play') return;
+    $('menuNote').textContent = ''; $('menuRsvp').hidden = !!guest.host;
     Sound.hush(); show('menu', 'pause'); $('resume').focus({ preventScroll: true });
   }
   function resume() { show(null, 'play'); Sound.music(); }
@@ -272,6 +273,7 @@
   $('resume').addEventListener('click', resume);
   $('restart').addEventListener('click', play);
   $('menuHome').addEventListener('click', () => home(welcome()));
+  $('menuRsvp').addEventListener('click', rsvp); // and back here, the run waits
   $('menuInvite').addEventListener('click', () => openScroll(Game.hasScroll ? 'menu' : 'play')); // also the way past the first jump
   addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyP') return; if (Game.mode === 'play') pause(); else if (!$('menu').hidden) resume(); });
   // music and sound effects apart, remembered on this device
@@ -491,7 +493,8 @@
   const values = () => ({ coming: coming(), ...Object.fromEntries(fields.map(f => [f, $(f).value])) });
   const saveDraft = () => store.set(draftKey(), values());
   function rsvp() {
-    Sound.music('');
+    const paused = Game.mode === 'pause'; $('menuNote').textContent = '';
+    if (!paused) Sound.music('');
     const r = guest.rsvp, d = { ...(store.get(draftKey()) || r) };
     if (outfit.trim()) d.goingAs = outfit; // fresh from the dressing room
     $('hello').textContent = `Hi ${guest.name}!`;
@@ -500,11 +503,11 @@
     document.querySelectorAll('input[name=coming]').forEach(i => { i.checked = i.value === d.coming; });
     fields.forEach(f => { $(f).value = d[f] || ''; });
     $('ifYes').hidden = d.coming !== 'yes'; $('sendError').textContent = '';
-    const known = Game.mode === 'party'; // came from home
+    const known = paused || Game.mode === 'party'; // came from the pause menu or home
     $('back').textContent = known ? 'Back' : 'See invite'; $('back').dataset.icon = known ? 'left' : 'note';
     show('rsvp', Game.mode);
   }
-  $('back').addEventListener('click', () => Game.mode === 'party' ? home() : openScroll('rsvp'));
+  $('back').addEventListener('click', () => Game.mode === 'pause' ? show('menu', 'pause') : Game.mode === 'party' ? home() : openScroll('rsvp'));
   $('rsvpForm').addEventListener('input', () => { $('ifYes').hidden = coming() !== 'yes'; setOutfit($('goingAs').value); saveDraft(); });
   $('rsvpForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -516,7 +519,8 @@
       const r = await ask({ action: 'save', name: guest.name, rsvp: a });
       if (!r.ok) throw new Error(r.reason);
       guest.rsvp = a; setOutfit(a.goingAs); store.set(draftKey(), null);
-      home(a.coming === 'yes' ? { icon: 'cake', title: `See you there, ${guest.name}!`, text: Game.candles === 27 ? 'All 27 candles lit. Now go practise blowing them out.' : Game.candles ? `You lit ${Game.candles} of 27 candles. It's still a bit dark in here.` : 'The cake is still dark. Play to light all 27 candles.' }
+      if (Game.mode === 'pause') { $('menuNote').textContent = a.coming === 'yes' ? `See you there, ${guest.name}! Now finish your run.` : `Too bad, ${guest.name}! You can still finish your run.`; show('menu', 'pause'); }
+      else home(a.coming === 'yes' ? { icon: 'cake', title: `See you there, ${guest.name}!`, text: Game.candles === 27 ? 'All 27 candles lit. Now go practise blowing them out.' : Game.candles ? `You lit ${Game.candles} of 27 candles. It's still a bit dark in here.` : 'The cake is still dark. Play to light all 27 candles.' }
         : { icon: 'bubble', title: `Too bad, ${guest.name}!`, text: 'A bit sad, but totally fine. Plans changed? Just change your RSVP.' });
     } catch { $('sendError').textContent = "That didn't send. Check your internet and try again."; }
     btn.disabled = false; btn.textContent = 'Send';

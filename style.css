@@ -200,6 +200,7 @@ ul { list-style: none; padding: 0; }
 
 /* pause menu */
 #menu { width: min(100%, calc(180 * var(--px))); }
+#menuNote:empty { display: none; }
 #menu .go, #rent .go { width: 100%; }
 #rent { width: min(100%, calc(180 * var(--px))); }
 [data-mode=rent] :is(#pause, #pad button) { visibility: hidden; }
