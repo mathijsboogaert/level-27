@@ -399,7 +399,7 @@ function step() {
   if (want) P.dir = want;
   if (k.jumpHit) { P.buffer = 8; k.jumpHit = false; }
   P.buffer--; P.coyote--; if (P.hurt) P.hurt--; if (P.land) P.land--;
-  if (Secrets.ride) Secrets.fly(k);
+  if (Secrets.ride) Secrets.fly();
   else if (P.buffer > 0 && P.coyote > 0) { P.vy = -5.4; P.buffer = P.coyote = 0; P.ground = false; Sound.play('jump'); Fun.dust(P.x + 5, P.y + P.h, 4); }
   if (!Secrets.ride) P.vy = Math.min(P.vy + (P.vy < 0 && (k.jump || P.boost) ? 0.2 : 0.38), 5.5);
 

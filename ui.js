@@ -232,7 +232,7 @@
     if (!now) return;
     const key = Object.assign(el('kbd'), { className: now }); key.append(icon({ jump: 'up', fly: 'up' }[now] || now)); key.setAttribute('aria-label', now === 'right' || now === 'left' ? now + ' arrow' : 'up arrow');
     $('hint').className = now;
-    $('hint').replaceChildren(now === 'fly' ? 'Hold ' : 'Press ', key, now === 'fly' ? ' to fly to the gift' : now === 'jump' ? ' to jump' : ` to go ${now}`);
+    $('hint').replaceChildren(now === 'fly' ? 'Keep tapping ' : 'Press ', key, now === 'fly' ? ' to fly' : now === 'jump' ? ' to jump' : ` to go ${now}`);
   }
   setInterval(hint, 100);
 

@@ -71,7 +71,6 @@ const Secrets = {
   ready(id) { return { duck: this.ride, rook: this.open, bomb: this.hole, swamp: this.under }[id] && !this.found.has(id); },
   find(id) {
     const [x, y] = this.spot(id);
-    if (id === 'duck') this.ride = Math.min(this.ride, 240);
     this.found.add(id); score(SECRET_POINTS, x, y);
     floats.push({ x: x - 12, y: y - 11, text: SECRET_SECONDS + ' SEC OFF', life: 45 });
     burst(x, y, ['#ffd23f', '#ffffff', '#f08a24', '#ff6fa3'], 30); Sound.play('win'); Fun.hit(6); Fun.buzz(40); Game.onSecret(id, this.found.size);
@@ -100,16 +99,16 @@ const Secrets = {
     burst((bx + bw / 2) * T, by * T, ['#ffd23f', '#ffffff', '#a56be8'], 24); Sound.play('gift'); Game.onBridge();
   },
 
-  // ---- the duck: tap or hold jump to go up ----
-  fly(k) {
-    if (P.buffer === 7) { P.vy = Math.min(P.vy, -1.6); this.flap = 0; }
+  // ---- the duck: every tap on jump is one flap, holding does nothing ----
+  fly() {
+    this.flap++;
+    if (P.buffer > 0) { P.vy = -2.7; this.flap = 0; Sound.play('flap'); }
+    else P.vy = Math.min(1.9, P.vy + (this.ride > DUCK_TIME - 70 && P.vy > -1 ? 0.04 : 0.12)); // hovers for a moment at first
     P.buffer = 0;
-    P.vy = Math.max(-2.4, Math.min(1.3, P.vy + (k.jump ? -0.17 : this.ride > DUCK_TIME - 70 ? 0.04 : 0.1))); // hovers for a moment at first
-    if (P.vy < 0 && this.flap++ % 14 === 0) Sound.play('flap');
   },
   hatch() {
     const { egg, prizes: { duck: [x1, y1] } } = LEVEL.secrets, x0 = egg + 2, y0 = GROUND - 3;
-    this.ride = DUCK_TIME; P.vy = -2.4;
+    this.ride = DUCK_TIME; this.flap = 0; P.buffer = 0; P.vy = -2.4;
     burst(egg * T + 8, GROUND * T - 10, ['#fff0d0', '#ffffff', '#ff6fa3', '#58d0e0'], 24); Fun.hit(6); Fun.buzz(30); Sound.play('quack'); Game.onDuck();
     for (let i = 0; i < 4; i++) pellets.push({ x: (129 - i) * T + 4, y: (1.2 - i) * T | 0 }); // and a few that go somewhere else
     // pearls show the way up
@@ -184,7 +183,7 @@ const Secrets = {
       if (this.cracks === 3) this.hatch(); else { Sound.play('crack', this.cracks); Fun.hit(3); Fun.buzz(15); burst(ex, ey + 4, ['#fff0d0', '#ffffff'], 8); }
     }
     if (this.ride) {
-      const top = P.x < 133.5 * T ? -82 : 14; // holding jump keeps you level with the gift. Further back the sky is open
+      const top = P.x < 133.5 * T ? -82 : 14; // not much higher than the gift, so you can't miss it from above. Further back the sky is open
       if (P.y < top) { P.y = Math.min(top, P.y + 1.5); P.vy = Math.max(0, P.vy); }
       const over = at(Math.floor((P.x + 5) / T), GROUND);
       if (!over && P.y + P.h > GROUND * T - 4) P.vy = -2; // it won't let you drop into a gap
@@ -332,10 +331,10 @@ const Secrets = {
     ctx.drawImage(this.art.duck, -12, 0); ctx.drawImage(this.art.wings[wing], -6, wing ? 9 : 3); ctx.restore();
   },
   drawRide(x, y) {
-    const beat = !P.ground && P.vy < 0 && !reducedMotion ? Game.time >> 2 & 1 : 1;
+    const beat = this.flap < 7 && !reducedMotion ? 0 : 1; // wings up at every flap
     person(Game.costume, 'idle', x - (P.dir < 0 ? -1 : 1), y - 5, P.dir < 0);
     if (this.ride > 90 || this.ride >> 3 & 1) this.drawDuck(x, y, P.dir < 0, beat);
   },
 };
 const DUCK_ROOM = [112, 142]; // how far it flies from its egg
-const DUCK_TIME = 900; // steps, 60 a second. Once you have the gift the duck stays 4 more seconds
+const DUCK_TIME = 420; // steps, 60 a second: one timer for the whole ride, whatever you go for first
