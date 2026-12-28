@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mathijs turns 27</title>
+<meta name="description" content="An invite you have to earn. Run, jump, grab the scroll.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#24102f">
+<meta property="og:title" content="Mathijs turns 27. Press start.">
+<meta property="og:description" content="An invite you have to earn. Run, jump, grab the scroll.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mathijsboogaert.github.io/mathijs-turns-27/">
+<meta property="og:image" content="https://mathijsboogaert.github.io/mathijs-turns-27/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="title">
+<main id="app">
+  <div id="stage"><canvas id="screen" role="img" aria-label="Pixel art platform game: run through the city at sunset and find the party invite"></canvas>
+    <div id="hud" hidden>
+      <div class="tags"><span id="count" class="box tag" data-icon="barCandle"></span><span id="clock" class="box tag" aria-label="Time" data-icon="barClock"></span><div id="lives" role="img"></div><span id="points" class="box tag" aria-label="Points" data-icon="barStar"></span></div>
+      <div class="keys"><button id="pause" type="button" aria-label="Pause" data-icon="pause"></button></div>
+    </div>
+    <p id="hint" role="status" hidden></p>
+    <p id="toast" class="box" role="status"></p>
+  </div>
+  <div id="pad" aria-hidden="true"><div id="dpad"><button type="button" data-key="left" data-icon="bigLeft" tabindex="-1"></button><button type="button" data-key="right" data-icon="bigRight" tabindex="-1"></button></div><button type="button" data-key="jump" id="jump" data-icon="bigUp" tabindex="-1">Jump</button></div>
+</main>
+
+<section id="title" class="panel clear">
+  <h1>Mathijs reaches level 27</h1>
+  <button id="play" type="button" class="go" data-icon="play"><span><span class="touch">Tap</span><span class="mouse">Click</span> to play</span></button>
+  <button id="toName" type="button" class="wide" data-icon="mail">No games, just RSVP</button>
+</section>
+
+<section id="scroll" class="panel" hidden>
+  <div class="roll"></div>
+  <div id="sheet">
+    <div id="page1" class="page">
+      <h2 tabindex="-1" class="ribbon"><span>You're invited!</span></h2>
+      <p id="intro"></p>
+      <dl id="facts" class="icons"></dl>
+    </div>
+    <div id="page2" class="page" hidden>
+      <h2 tabindex="-1" class="ribbon"><span>The pre-party</span></h2>
+      <p id="tip"></p>
+      <ul id="rules" class="icons"></ul>
+    </div>
+    <div class="row"><button id="continue" type="button" class="go"><span id="continueText">Continue</span> <span class="blink" data-icon="right"></span></button></div>
+  </div>
+  <div class="roll"></div>
+</section>
+
+<section id="menu" class="panel" hidden>
+  <h2 tabindex="-1" class="head"><i data-pic="stopwatch"></i><span>Paused</span></h2>
+  <button id="resume" type="button" class="go" data-icon="play">Keep going</button>
+  <div class="keys2">
+    <button id="restart" type="button" data-icon="retry">Restart</button><button id="menuInvite" type="button" data-icon="note">Invite</button><button id="menuHome" type="button" data-icon="home">Home</button>
+  </div>
+  <div class="keys2">
+    <button id="musicKey" type="button" data-icon="music"></button><button id="soundKey" type="button" data-icon="sound"></button>
+  </div>
+</section>
+
+<section id="rent" class="panel low" hidden>
+  <h2 tabindex="-1" class="head"><i data-pic="house"></i><span>Rent, please!</span></h2>
+  <button id="pay" type="button" class="go">Pay</button>
+</section>
+
+<section id="over" class="panel low" hidden>
+  <h2 tabindex="-1" class="head"><i data-pic="heartbreak"></i><span>Game over. The party isn't.</span></h2>
+  <div id="overStats" class="stats"></div>
+  <p id="overText"></p>
+  <div class="row"><button id="overHome" type="button" data-icon="home">Home</button><button id="retry" type="button" class="go" data-icon="retry">Try again</button></div>
+</section>
+
+<section id="booth" class="panel low" hidden>
+  <h2 tabindex="-1" class="head"><i data-pic="shirt"></i><span>Who or what are you going as?</span></h2>
+  <form id="boothForm">
+    <label for="outfit">Something from a classic video or board game</label>
+    <input id="outfit" autocomplete="off" maxlength="60" placeholder="Chess queen? Dice?">
+    <div class="row"><button id="later" type="button" data-icon="question">No clue</button><button class="go" data-icon="tee">Wear it</button></div>
+  </form>
+</section>
+
+<section id="who" class="panel low" hidden>
+  <h2 tabindex="-1" class="head"><i data-pic="cake"></i><span id="whoTitle"></span></h2>
+  <form id="nameForm">
+    <label for="name">Your first name</label>
+    <input id="name" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="40" required>
+    <p id="nameError" class="error" role="alert"></p>
+    <div class="row"><button id="whoBack" type="button" data-icon="left">Back</button><button class="go" data-icon="play">Enter</button></div>
+  </form>
+</section>
+
+<section id="rsvp" class="panel" hidden>
+  <h2 tabindex="-1" class="head"><i data-pic="scroll"></i><span id="hello"></span></h2>
+  <p id="status"></p>
+  <p id="reply" class="box"></p>
+  <form id="rsvpForm">
+    <fieldset class="answer"><legend>Are you coming?</legend>
+      <label><input type="radio" name="coming" value="yes" id="yes" required><span class="box" data-icon="check">I'm in</span></label>
+      <label><input type="radio" name="coming" value="no" id="no"><span class="box" data-icon="cross">I can't</span></label>
+    </fieldset>
+    <div id="ifYes" hidden>
+      <label for="goingAs" class="with"><i data-pic="mask"></i>Going as</label>
+      <input id="goingAs" autocomplete="off" maxlength="60" placeholder="Chess queen? Dice?">
+      <label for="bringing" class="with"><i data-pic="cup"></i>Bringing anything?</label>
+      <input id="bringing" autocomplete="off" maxlength="160" placeholder="Snacks? A trombone?">
+    </div>
+    <label for="message" class="with"><i data-pic="bubble"></i>Message for Mathijs</label>
+    <textarea id="message" rows="3" maxlength="400" placeholder="Want to bring a +1? Plead your case here"></textarea>
+    <p id="sendError" class="error" role="alert"></p>
+    <div class="row"><button type="button" id="back" data-icon="note">See invite</button><button class="go" id="send" data-icon="send">Send</button></div>
+  </form>
+</section>
+
+<!-- home: after a run, after an answer, and when a player comes back -->
+<section id="home" class="panel low" hidden>
+  <h2 tabindex="-1" class="head"><span id="homeIcon" class="slot"></span><span id="homeTitle"></span></h2>
+  <div class="cols">
+    <div>
+      <p id="homeReply" class="box"></p>
+      <div id="homeStats" class="stats"></div>
+      <p id="homeText"></p>
+      <table id="board"><thead><tr><th scope="col">Fastest</th><th scope="col" aria-label="Time"><i data-pic="stopwatch"></i></th><th scope="col" aria-label="Points"><i data-pic="star"></i></th></tr></thead><tbody></tbody></table>
+      <button id="allScores" type="button" class="wide" data-icon="podium">All scores</button>
+      <p id="boardNote"></p>
+      <p id="boardSmall" class="quiet"></p>
+    </div>
+    <div class="cards">
+      <button id="goOutfit" type="button" class="card" data-icon="pencil"><i data-pic="mask"></i><span><small>Your outfit</small><b id="myOutfit"></b></span></button>
+      <button id="goRsvp" type="button" class="card" data-icon="pencil"><i data-pic="scroll"></i><span><small>Your RSVP</small><b id="myRsvp"></b></span></button>
+    </div>
+  </div>
+  <div class="row"><button id="switch" type="button" data-icon="left">Not you?</button><button id="homeInvite" type="button" data-icon="note">Invite</button><button id="again" type="button" data-icon="retry">Play again</button><button id="homeRsvp" type="button" class="go" data-icon="mail">RSVP</button></div>
+</section>
+
+<script src="party.js"></script>
+<script src="sprites.js"></script>
+<script src="icons.js"></script>
+<script src="buttons.js"></script>
+<script src="extras.js"></script>
+<script src="secrets.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//party//EN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:turning-27@party
+DTSTAMP:20261227T120000Z
+DTSTART;VALUE=DATE:20270227
+DTEND;VALUE=DATE:20270228
+SUMMARY:Mathijs turns 27: the party
+LOCATION:Mathijs's place
+DESCRIPTION:Dress code: games! Go as something or someone from a classic v
+ ideo or board game. Need the address? Ask Mathijs.
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR
