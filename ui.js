@@ -137,6 +137,7 @@
   const sending = {};
   function sendScore() {
     if (guest.solo) return Promise.resolve({ board: null });
+    shareUnlocks();
     const key = scoreKey();
     return sending[key] ??= deliver(guest, key, { goingAs: outfit.trim(), look: lookText() }).finally(() => { delete sending[key]; });
   }
@@ -272,7 +273,7 @@
   let fresh = false;
   Game.onSecret = id => {
     const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!', swamp: 'Get out of my swamp!' }[id]}`, sets = unlocked();
-    if (!sets.includes(id)) store.set(setsKey(), [...sets, id]);
+    if (!sets.includes(id)) { store.set(setsKey(), [...sets, id]); shareUnlocks(); }
     const set = [HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ');
     if (sets.includes(id) || !set) return toast(found, wearing(id));
     fresh = true; toast(`${found} Unlocked: ${set}!`, wearing(id), 4500);
@@ -297,7 +298,7 @@
     pawnTags();
     if (n < 4) return toast(n === 1 ? `A ${PAWNS[id].name} pawn! It's not alone.` : `The ${PAWNS[id].name}!`, pixels(Polder.big(id)));
     if (store.get(polderKey()) !== null) return toast('All four pawns!', pixels(Polder.big(id)));
-    store.set(polderKey(), true); Polder.turn(true, true); lives(); Sound.play('win'); $('toast').classList.remove('show');
+    store.set(polderKey(), true); shareUnlocks(); Polder.turn(true, true); lives(); Sound.play('win'); $('toast').classList.remove('show');
     const corners = [0, 1, 2, 3].map(i => { const c = pixels(Polder.corner()); c.className = 'corner c' + i; return c; });
     $('unlocked').replaceChildren(...corners, pixels(Polder.logo()), el('span', 'Polderen mode unlocked')); $('unlocked').classList.add('show');
     setTimeout(() => $('unlocked').classList.remove('show'), 6000);
@@ -401,8 +402,22 @@
   let outfit = '';
   const setOutfit = text => { outfit = text; Game.sign = text; if (guest) wearLook(); };
   let changing = false; // here from the home screen, not from the street
-  // what they play as: { who, hat, shirt }, only on this device. Their own character goes first, unless they picked the Birthday Boy over it
+  // what they play as: { who, hat, shirt }. Their own character goes first, unless they picked the Birthday Boy over it
   const lookKey = () => 'look:' + plain(guest.name);
+  // What they unlocked also goes to the guest list, so it's there on their other devices, or after a phone cleaned up.
+  // Both sides only add. An older guest list doesn't send `unlocked`: then it all stays on this device
+  const kept = () => [...(store.get(setsKey()) || []), ...(store.get(polderKey()) !== null ? ['polder'] : [])];
+  function takeUnlocks({ unlocked: there, look }) {
+    if (!Array.isArray(there)) return;
+    store.set(setsKey(), [...new Set([...(store.get(setsKey()) || []), ...there.filter(id => id !== 'polder')])]);
+    if (there.includes('polder') && store.get(polderKey()) === null) store.set(polderKey(), true);
+    if (look && !store.get(lookKey())) { const l = lookFrom(look); store.set(lookKey(), { ...l, who: l.who === 'any' ? '' : l.who }); }
+  }
+  async function shareUnlocks() {
+    const me = guest, all = kept();
+    if (!me.unlocked || all.every(id => me.unlocked.includes(id))) return;
+    try { const r = await ask({ action: 'unlock', name: me.name, unlocked: all }); if (r.ok) me.unlocked = r.unlocked; } catch {} // next time then
+  }
   // the secrets they found, in any run
   const setsKey = () => 'sets:' + plain(guest.name), unlocked = () => (store.get(setsKey()) || []).filter(id => SETS[id]);
   const has = (kind, id) => (kind === 'hat' ? HATS : SHIRTS).some((p, i) => p.id === id && (!i || p.free)) || unlocked().some(s => SETS[s][kind] === id);
@@ -520,6 +535,7 @@
     if (g.host && !g.solo && here.runs) store.set(key, { ...here, runs: here.runs = here.runs.filter(r => r.counts) });
     const runs = here.runs || [], times = [g.time, ...runs.map(r => r.time)].filter(Boolean);
     guest = { ...g, time: times.length ? Math.min(...times) : 0, points: Math.max(g.points || 0, ...runs.map(r => r.points)), candles: here.candles || 0 };
+    takeUnlocks(g); shareUnlocks();
     Polder.turn(!!store.get(polderKey()));
     store.set('last', guest.name);
     Game.guestName = guest.name;
