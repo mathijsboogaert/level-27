@@ -203,7 +203,7 @@ ul { list-style: none; padding: 0; }
 .called.out { opacity: .6; } /* can't come */
 .me .called.out { opacity: .75; }
 .called small { display: block; font: var(--small); text-transform: uppercase; opacity: .75; }
-.figure { flex: none; width: calc(20 * var(--px)); image-rendering: pixelated; }
+.figure { flex: none; width: calc(20 * var(--px)); margin-left: calc(2 * var(--px)); image-rendering: pixelated; }
 #board .small { font: var(--small); padding-top: calc(4 * var(--px)); }
 #board .me .icon { --line: var(--ink); }
 /* the send button stays in view when the form is longer than the screen */

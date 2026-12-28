@@ -11,14 +11,14 @@
 
   // ---- guest list: the Google Sheet, or this device while there is none ----
   const localBoard = () => {
-    try { return Object.keys(localStorage).filter(k => k.startsWith('party27:guest:')).map(k => JSON.parse(localStorage[k])).filter(g => g.time).map(({ name, time, points, goingAs, rsvp, look }) => ({ name, time, points, look, out: rsvp?.coming === 'no', goingAs: !rsvp ? goingAs : rsvp.coming === 'yes' ? rsvp.goingAs : '' })); } catch { return []; }
+    try { return Object.keys(localStorage).filter(k => k.startsWith('party27:guest:')).map(k => JSON.parse(localStorage[k])).filter(g => g.time).map(({ name, time, points, goingAs, rsvp, look }) => ({ name, time, points, look, head: PARTY.previewHeads?.[name], out: rsvp?.coming === 'no', goingAs: !rsvp ? goingAs : rsvp.coming === 'yes' ? rsvp.goingAs : '' })); } catch { return []; }
   };
   async function ask(body) {
     if (!PARTY.api) {
       const key = plain(body.name), saved = store.get('guest:' + key) || {};
       if (body.action === 'enter') {
         const listed = (PARTY.previewGuests || [body.name.trim()]).find(n => plain(n) === key);
-        return listed ? { ok: true, ...saved, name: listed } : { ok: false, reason: 'unknown' };
+        return listed ? { ok: true, ...saved, name: listed, head: PARTY.previewHeads?.[listed] } : { ok: false, reason: 'unknown' };
       }
       if (body.action === 'names') return { ok: true, names: (PARTY.previewGuests || []).filter(n => starts(n, body.letter)) };
       if (body.action === 'board') return { ok: true, board: localBoard() };
@@ -159,7 +159,7 @@
   const called = x => Emojis.tidy(x.goingAs) || Emojis.tidy(x.name);
   // the character someone plays with, hat and all
   function figure(x) {
-    const s = heroSprite(dressed(lookFrom(x.look), costumeOf(x.goingAs))), px = s.getContext('2d').getImageData(0, 0, 32, 40).data, top = px.findIndex((v, i) => i % 4 === 3 && v) / 128 | 0;
+    const s = heroSprite(dressed(lookFrom(x.look), costumeOf(x.goingAs), x.head)), px = s.getContext('2d').getImageData(0, 0, 32, 40).data, top = px.findIndex((v, i) => i % 4 === 3 && v) / 128 | 0;
     const cv = makeCanvas(20, 40 - top); cv.getContext('2d').drawImage(s, -6, -top); cv.className = 'figure'; return cv;
   }
   // the top five and you, or everyone. By time or by points: tap the clock or the star
@@ -167,7 +167,7 @@
   $('allScores').addEventListener('click', () => { everyone = true; showBoard(); });
   async function board() {
     if (!$('board').tBodies[0].rows.length) { $('board').hidden = true; $('boardNote').textContent = 'Counting the scores'; }
-    const mine = { name: guest.name, time: guest.time, points: guest.points, out: guest.rsvp?.coming === 'no', goingAs: guest.rsvp?.coming === 'no' ? '' : outfit.trim(), look: lookText() };
+    const mine = { name: guest.name, time: guest.time, points: guest.points, out: guest.rsvp?.coming === 'no', goingAs: guest.rsvp?.coming === 'no' ? '' : outfit.trim(), look: lookText(), head: guest.head };
     let rows;
     try {
       const sent = await sendScore();
@@ -245,7 +245,14 @@
     const span = $('toast').lastChild, r = document.createRange(); r.selectNodeContents(span); span.style.width = Math.ceil(r.getBoundingClientRect().width / Game.px) * Game.px + 'px';
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
   }
-  Game.onCandle = () => { count(); if (Game.candles === 27) toast('All 27! Now run to the party!', 'cake'); };
+  Game.onCandle = () => { count(); if (Game.candles === 27) allCandles(); };
+  // all 27 in one run: from then on they can play as themselves
+  function allCandles() {
+    const own = costumeOf(outfit), head = theirHead(guest.head), news = !isMe();
+    if (news) { unlockMe(); shareUnlocks(); }
+    if (!news || !(own || head)) return toast('All 27! Now run to the party!', 'cake');
+    fresh = true; toast('All 27! Unlocked: you!', portrait(`me:${own?.id || ''}:${head} bald duck`), 4500);
+  }
   function lives() {
     $('lives').replaceChildren(...Array.from({ length: Game.lives }, () => { const c = makeCanvas(11, 10); paint(c.getContext('2d'), HEART, 0, 0); return Polder.recolor(c); }));
     $('lives').setAttribute('aria-label', `${Game.lives} lives`);
@@ -273,16 +280,17 @@
   let fresh = false;
   Game.onSecret = id => {
     const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!', swamp: 'Get out of my swamp!' }[id]}`, sets = unlocked();
-    if (!sets.includes(id)) { store.set(setsKey(), [...sets, id]); shareUnlocks(); }
+    if (!sets.includes(id)) { store.set(setsKey(), [...(store.get(setsKey()) || []), id]); shareUnlocks(); }
     const set = [HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ');
     if (sets.includes(id) || !set) return toast(found, wearing(id));
     fresh = true; toast(`${found} Unlocked: ${set}!`, wearing(id), 4500);
   };
   // your own head in the hat of that secret
-  function wearing(id) {
-    const s = heroSprite(`${Game.costume.split(' ')[0]} ${SETS[id].hat || 'bald'} duck`, 'idle'), h = 31, data = s.getContext('2d').getImageData(0, 0, s.width, h).data, xs = [], ys = [];
+  const wearing = id => portrait(`${Game.costume.split(' ')[0]} ${SETS[id].hat || 'bald'} duck`);
+  function portrait(look) {
+    const s = heroSprite(look, 'head'), h = s.height, data = s.getContext('2d').getImageData(0, 0, s.width, h).data, xs = [], ys = [];
     for (let i = 3; i < data.length; i += 4) if (data[i]) { xs.push((i >> 2) % s.width); ys.push(Math.floor((i >> 2) / s.width)); }
-    const x = Math.min(...xs), y = Math.min(...ys), c = makeCanvas(Math.max(...xs) - x + 1, h - y); c.getContext('2d').drawImage(s, -x, -y); return pixels(c);
+    const x = Math.min(...xs), y = Math.min(...ys), c = makeCanvas(Math.max(...xs) - x + 1, Math.max(...ys) - y + 1); c.getContext('2d').drawImage(s, -x, -y); return pixels(c);
   }
   const pixels = c => { c.style.cssText = `width:calc(${c.width}*var(--px));height:calc(${c.height}*var(--px));flex:none`; c.setAttribute('aria-hidden', 'true'); return c; };
   Game.onDie = away => away ? toast('Hey, come back here!', 'bomb') : toast('It got away! Back in the hole it goes.', 'bomb');
@@ -418,18 +426,26 @@
     if (!me.unlocked || all.every(id => me.unlocked.includes(id))) return;
     try { const r = await ask({ action: 'unlock', name: me.name, unlocked: all }); if (r.ok) me.unlocked = r.unlocked; } catch {} // next time then
   }
+  // 'candles' between the secrets: they had all 27 in one run, so their own character is theirs. Until then everyone is the Birthday Boy
+  const isMe = () => (store.get(setsKey()) || []).includes('candles');
+  function unlockMe() {
+    store.set(setsKey(), [...(store.get(setsKey()) || []), 'candles']);
+    if (store.get(lookKey())) store.set(lookKey(), { ...store.get(lookKey()), who: '' }); // theirs goes first in the dressing room
+  }
   // the secrets they found, in any run
   const setsKey = () => 'sets:' + plain(guest.name), unlocked = () => (store.get(setsKey()) || []).filter(id => SETS[id]);
   const has = (kind, id) => (kind === 'hat' ? HATS : SHIRTS).some((p, i) => p.id === id && (!i || p.free)) || unlocked().some(s => SETS[s][kind] === id);
   const mine = (kind, look) => look?.[kind] && has(kind, look[kind]) ? look[kind] : (kind === 'hat' ? HATS : SHIRTS)[0].id;
-  // no who: picked when theirs wasn't drawn yet, so it still comes as it was drawn
-  function dressed({ who, hat, shirt }, own) {
-    if (!own || who === 'boy') return `boy ${hat} ${shirt}`;
-    return `me:${own.id} ${who === 'me' ? `${hat} ${shirt}` : 'bald duck'}`;
+  // Their own character is their costume, their own head (which one is in the guest list), or both.
+  // No who: picked when theirs wasn't drawn yet. A costume still comes as it was drawn, a head waits until they pick it in the dressing room
+  const theirHead = id => HEADS.some(h => h.id === id) ? id : '';
+  function dressed({ who, hat, shirt }, own, head) {
+    if (who === 'boy' || !(own || (who === 'me' && theirHead(head)))) return `boy ${hat} ${shirt}`;
+    return `me:${own?.id || ''}:${theirHead(head)} ${who === 'me' ? `${hat} ${shirt}` : 'bald duck'}`;
   }
-  const lookOf = (look, own = costumeOf(outfit)) => dressed({ who: look?.who, hat: mine('hat', look), shirt: mine('shirt', look) }, own);
+  const lookOf = (look, own = costumeOf(outfit)) => dressed({ who: isMe() ? look?.who : 'boy', hat: mine('hat', look), shirt: mine('shirt', look) }, own, guest.head);
   // the same in three words, for the guest list: 'me cake rainbow'. 'any' is who picked before theirs was drawn
-  const lookText = () => { const look = store.get(lookKey()); return `${look?.who || 'any'} ${mine('hat', look)} ${mine('shirt', look)}`; };
+  const lookText = () => { const look = store.get(lookKey()); return `${isMe() ? look?.who || 'any' : 'boy'} ${mine('hat', look)} ${mine('shirt', look)}`; };
   const lookFrom = text => { const [who, hat, shirt] = /^\w+ \w+ \w+$/.test(text) ? text.split(' ') : ['any', 'bald', 'duck']; return { who, hat, shirt }; };
   const wearLook = () => { Game.costume = lookOf(store.get(lookKey())); };
   const picked = name => document.querySelector(`#boothForm input[name=${name}]:checked`)?.value;
@@ -441,15 +457,25 @@
   };
   // each set in its own column, what has no partner comes last
   const inRow = (list, kind) => { const sets = Object.values(SETS).map(s => list.find(p => p.id === s[kind])).filter(Boolean); return [list[0], ...sets, ...list.slice(1).filter(p => !sets.includes(p))]; };
-  const hatPicture = (h, own) => trimmed(20, 14, c => { if (!h.art) return paint(c, h.head || own?.head || HEAD, 3, 0, { ...ME, ...own?.colors }); const rows = h.art[2], w = Math.max(...rows.map(r => r.length)); paint(c, rows, (20 - w) >> 1, (14 - rows.length) >> 1, { ...PAL, o: ME.o, ...h.colors }); });
+  // a guest's head keeps all its hair. The widest goes over the edge of the button: there its outline runs on, so the edge doesn't peek through the curls
+  const wholeHead = ({ rows, colors }) => trimmed(20, rows.length, c => {
+    paint(c, rows, (20 - rows[0].length) >> 1, 0, { ...ME, ...colors }); if (rows[0].length < 20) return;
+    for (const x of [0, 19]) { const hair = rows.map((r, y) => r[x] === '.' ? -1 : y).filter(y => y >= 0); c.fillStyle = ME.o; rows.forEach((r, y) => { if (r[x] === '.' && y > hair[0] && y < hair.at(-1)) c.fillRect(x, y, 1, 1); }); }
+  });
+  const hatPicture = (h, own, head) => !h.art && !h.head && head ? wholeHead(head) : trimmed(20, 14, c => {
+    if (h.head && head) return paint(c, blockHead(head), 3, 0, { ...ME, ...head.colors });
+    if (!h.art) return paint(c, h.head || own?.head || HEAD, 3, 0, { ...ME, ...own?.colors }); const rows = h.art[2], w = Math.max(...rows.map(r => r.length)); paint(c, rows, (20 - w) >> 1, (14 - rows.length) >> 1, { ...PAL, o: ME.o, ...h.colors }); });
   const shirtPicture = (id, who = 'boy') => trimmed(20, 14, c => c.drawImage(heroSprite(`${who} bald ${id}`), 6, 31, 20, 9, 0, 2, 20, 9));
   $('hats').append(...inRow(HATS, 'hat').map(h => pick('hat', h, hatPicture(h))));
   $('shirts').append(...inRow(SHIRTS, 'shirt').map(t => pick('shirt', t, shirtPicture(t.id))));
-  // the first of each row is how your player was drawn: Mathijs's bald head and duck shirt, or your own costume
-  function firstPicks(own) {
-    for (const [row, name, cv] of [['hats', own?.hat?.name || HATS[0].name, hatPicture(own?.hat || HATS[0], own)], ['shirts', own?.shirt?.name || SHIRTS[0].name, shirtPicture('duck', own && 'me:' + own.id)]]) {
-      const input = $(row).querySelector('input'), c = $(row).querySelector('canvas').getContext('2d');
-      input.setAttribute('aria-label', name); c.clearRect(0, 0, 20, 14); c.drawImage(cv, 0, 0);
+  // the first of each row is how your player was drawn: Mathijs's bald head and duck shirt, or your own head and costume.
+  // The creeper head is a whole head, so that one changes along
+  function firstPicks(own, head) {
+    const creeper = HATS.find(h => h.id === 'creeper');
+    for (const [row, id, name, cv] of [['hats', 'bald', own?.hat?.name || (head ? 'No hat' : HATS[0].name), hatPicture(own?.hat || HATS[0], own, head)], ['hats', 'creeper', creeper.name, hatPicture(creeper, null, head)],
+      ['shirts', 'duck', own?.shirt?.name || SHIRTS[0].name, shirtPicture('duck', own && 'me:' + own.id)]]) {
+      const input = $(row).querySelector(`input[value=${id}]`), c = input.closest('label').querySelector('canvas').getContext('2d');
+      input.setAttribute('aria-label', name); c.canvas.height = cv.height; c.drawImage(cv, 0, 0);
     }
   }
   $('wardrobe').style.setProperty('--sets', Math.max(HATS.length, SHIRTS.length));
@@ -462,22 +488,23 @@
   }
   const cut = look => { const cv = makeCanvas(26, 31); cv.getContext('2d').drawImage(heroSprite(look), -3, -9); return cv; };
   function dress() {
-    const who = picked('who'), hat = picked('hat'), shirt = picked('shirt'), theirs = costumeOf($('outfit').value), soon = !theirs, own = who === 'me' && theirs, label = kind => document.querySelector(`[name=${kind}]:checked`).getAttribute('aria-label');
-    firstPicks(own);
+    const who = picked('who'), hat = picked('hat'), shirt = picked('shirt'), theirs = costumeOf($('outfit').value), head = theirHead(guest.head), soon = !theirs && !head, closed = soon || !isMe(), own = who === 'me' && !closed, label = kind => document.querySelector(`[name=${kind}]:checked`).getAttribute('aria-label');
+    firstPicks(own ? theirs : null, own ? HEADS.find(h => h.id === head) : null);
     $('hatName').textContent = label('hat'); $('shirtName').textContent = label('shirt');
     showBig($('boyBig'), cut(own ? 'boy bald duck' : `boy ${hat} ${shirt}`));
-    showBig($('meBig'), cut(soon ? 'boy bald duck' : `me:${theirs.id} ${own ? `${hat} ${shirt}` : 'bald duck'}`), soon && '#7d5593');
-    if (soon) { const c = $('meBig').getContext('2d'); c.fillStyle = '#ffffff'; ['.##.', '#..#', '...#', '..#.', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((p, x) => { if (p === '#') c.fillRect(31 + x * 4, 34 + y * 4, 4, 4); })); }
-    $('meName').textContent = soon ? 'Coming Soon' : 'You';
-    $('wardrobe').hidden = who === 'me' && soon; $('meNote').hidden = !(who === 'me' && soon);
+    showBig($('meBig'), cut(soon ? 'boy bald duck' : `me:${theirs?.id || ''}:${head} ${own ? `${hat} ${shirt}` : 'bald duck'}`), closed && '#7d5593');
+    if (closed) { const c = $('meBig').getContext('2d'); c.fillStyle = '#ffffff'; ['.##.', '#..#', '...#', '..#.', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((p, x) => { if (p === '#') c.fillRect(31 + x * 4, 34 + y * 4, 4, 4); })); }
+    $('meName').textContent = soon ? 'Coming Soon' : closed ? '27 candles' : 'You';
+    $('wardrobe').hidden = who === 'me' && closed; $('meNote').hidden = !(who === 'me' && closed);
+    $('meNote').textContent = soon ? 'Your own character is still being drawn. Until then you play as the Birthday Boy.' : 'Get all 27 candles in one run to unlock yourself. Until then you play as the Birthday Boy.';
     if (changing) Game.costume = lookOf({ who, hat, shirt }, theirs);
     measure();
   }
   function booth(fromHome) {
     changing = fromHome;
     const look = store.get(lookKey()) || {}, set = (name, value) => { document.querySelector(`#boothForm input[name=${name}][value=${value}]`).checked = true; };
-    const own = costumeOf(outfit), first = own && !look.who; // theirs is new: as it was drawn
-    set('who', look.who || (own ? 'me' : 'boy')); set('hat', first ? 'bald' : mine('hat', look)); set('shirt', first ? 'duck' : mine('shirt', look));
+    const own = isMe() && costumeOf(outfit), first = own && !look.who; // the costume is new: as it was drawn
+    set('who', !isMe() ? 'boy' : look.who || (own || theirHead(guest.head) ? 'me' : 'boy')); set('hat', first ? 'bald' : mine('hat', look)); set('shirt', first ? 'duck' : mine('shirt', look));
     // only what they unlocked shows
     document.querySelectorAll('#wardrobe input').forEach(i => { i.closest('label').hidden = !has(i.name, i.value); });
     // one thing is nothing to choose from
@@ -492,8 +519,8 @@
   $('outfit').addEventListener('input', () => { if (!changing) setOutfit($('outfit').value); dress(); });
   $('boothForm').addEventListener('submit', e => {
     e.preventDefault();
-    // while theirs isn't drawn there is nothing to choose yet, so it still goes first once it's there
-    store.set(lookKey(), { who: costumeOf($('outfit').value) ? picked('who') : '', hat: picked('hat'), shirt: picked('shirt') });
+    // while theirs isn't drawn or unlocked there is nothing to choose yet, so it still goes first once it's there
+    store.set(lookKey(), { who: isMe() && (costumeOf($('outfit').value) || theirHead(guest.head)) ? picked('who') : '', hat: picked('hat'), shirt: picked('shirt') });
     setOutfit($('outfit').value); if (changing) return wear();
     getDressed(); show(null, 'play'); toast('Suits you! To the party!', 'mask');
   });
@@ -535,7 +562,7 @@
     if (g.host && !g.solo && here.runs) store.set(key, { ...here, runs: here.runs = here.runs.filter(r => r.counts) });
     const runs = here.runs || [], times = [g.time, ...runs.map(r => r.time)].filter(Boolean);
     guest = { ...g, time: times.length ? Math.min(...times) : 0, points: Math.max(g.points || 0, ...runs.map(r => r.points)), candles: here.candles || 0 };
-    takeUnlocks(g); shareUnlocks();
+    takeUnlocks(g); if (here.candles === 27 && !isMe()) unlockMe(); shareUnlocks();
     Polder.turn(!!store.get(polderKey()));
     store.set('last', guest.name);
     Game.guestName = guest.name;

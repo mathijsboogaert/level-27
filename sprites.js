@@ -56,6 +56,7 @@ const SHIRTS = [
   { id: 'dress', name: 'Red dress', colors: { t: '#e5344e' }, torso: ['oRssssssRo', 'oRRRRRRRRo', 'oRRRRRRRRo', 'oorrrrrroo', 'oRRRRRRRRo'], skirt: ['.oRRRRRRRRRRo', 'oRRaRRRRRRaRRo', 'oooooooooooooo'] },
   // drawn by Mathijs, with a monocle, a moustache and a cane in the front hand
   { id: 'banker', name: 'Banker suit', colors: { t: '#1f1b1b', h: '#575050' }, cane: true, torso: ['otttWWttto', 'ottttWttto', 'otttttttto', 'otttttttto', 'oohhhhhhoo'],
+    face: ['', '', '', '', '', '.........gg', '........g..g', '........g..g', '.........gg', '....W.WWWW.W', '.....WWWWWW'], // the monocle and moustache by themselves, for the guests' own heads
     head: ['....oooooo', '..oossssssoo', '.osssssssssso', 'osssssssssssso', 'osssssssssssso', 'ossssssssggsso', 'ossWosssgWogso', 'ossWosssgWogso', 'oeseeeeeeggseo', 'opeWeWWWWeWepo', 'opppWWWWWWpppo', '.oppppmmppppo', '..oppppppppo', '...oooooooo'] },
   // drawn by Mathijs: no arms, and feet that move by themselves
   { id: 'creeper', name: 'Creeper suit', colors: { D: '#1d5e1f', d: '#368739', l: '#41a644' }, body: ['oDdDdlDo', 'odDlDddo', 'odldDddo'], feet: [['oodDl', 'odddd', 'odldo', 'oDdlo', 'ooooo'], ['ddDoo', 'dDldo', 'oddlo', 'oDdDo', 'ooooo']] },
@@ -174,14 +175,14 @@ function toSprite(rows, w, h, pal) {
 }
 
 const heroCache = {};
-// look is 'who hat shirt'. who is 'boy', or 'me:' and the id of a costume from costumes.js
+// look is 'who hat shirt'. who is 'boy', or 'me:costume:head' with an id from costumes.js and one from heads.js. Either can be left out: 'me::curls'
 function heroSprite(look, pose = 'idle') {
   const key = look + ',' + pose;
   if (heroCache[key]) return heroCache[key];
-  const [who, hatId, shirtId] = look.split(' '), own = COSTUMES.find(c => 'me:' + c.id === who);
+  const [who, hatId, shirtId] = look.split(' '), [, costume, headId] = who.split(':'), own = COSTUMES.find(c => c.id === costume), guest = HEADS.find(h => h.id === headId);
   const hat = HATS.slice(1).find(h => h.id === hatId) || own?.hat || HATS[0], shirt = SHIRTS.slice(1).find(t => t.id === shirtId) || own?.shirt || SHIRTS[0];
-  const skin = { ...ME, ...own?.colors }, pal = { ...skin, ...shirt.colors }, bright = { ...PAL, o: ME.o, s: skin.s, t: ME.t, ...shirt.colors };
-  const c = makeCanvas(32, 40), x = c.getContext('2d'), p = POSES[pose];
+  const skin = { ...ME, ...own?.colors, ...(guest?.colors.s && { s: guest.colors.s }) }, pal = { ...skin, ...shirt.colors }, bright = { ...PAL, o: ME.o, s: skin.s, t: ME.t, ...shirt.colors };
+  const c = makeCanvas(32, 40), x = c.getContext('2d'), p = POSES[pose] || POSES.idle;
   const block = (color, a, b, w, h) => { x.fillStyle = pal[color]; x.fillRect(a, b, w, h); };
   // outline first, then the colour on top
   const limb = (path, size, colors) => {
@@ -193,6 +194,11 @@ function heroSprite(look, pose = 'idle') {
     dots.forEach(([a, b]) => { block('o', a - 1, b, size + 2, size); block('o', a, b - 1, size, size + 2); });
     dots.forEach(([a, b], i) => block(colors[+(i >= dots.length - 2)], a, b, size, size));
   };
+  // a guest's head is painted twice: all the hair behind the body, then the face in front of it
+  const [hx, hy] = p.head, face = { ...skin, ...guest?.colors }, block14 = guest && hat.id === 'creeper';
+  const guestHead = front => guest.rows.forEach((row, j) => { const [a, b] = guest.at, y = b + j; if (front && y > 13) return;
+    paint(x, [front ? [...row].map((ch, i) => a + i < 0 || a + i > 13 ? '.' : ch).join('') : row], 9 + hx + a, 18 + hy + y, face); });
+  if (guest && !block14) guestHead(false);
   if (!shirt.feet) p.legs.forEach((leg, i) => {
     limb(leg, 2, ['h', 'h']);
     const [a, b, w, h] = p.shoes[i];
@@ -200,7 +206,6 @@ function heroSprite(look, pose = 'idle') {
     if (h === 1) block('h', a, b - 1, 2, 1);
   });
   if (shirt.skirt) { paint(x, shirt.skirt, 9, 36 + p.body, bright); p.shoes.forEach(([a, b, w, h]) => block('g', a, b, w, h)); }
-  const [hx, hy] = p.head;
   if (shirt.feet) { // apart on a step, one up on a pass
     const wide = /walk[02]|fall|jump/.test(pose), up = { walk1: 0, walk3: 1, jump: 1 }[pose];
     if (p.body) paint(x, shirt.body.slice(-1), 12, 34, bright);
@@ -210,7 +215,11 @@ function heroSprite(look, pose = 'idle') {
   } else if (shirt.torso) paint(x, shirt.torso, 11, 32 + p.body, bright); else paint(x, TORSO, 11, 32 + p.body, pal);
   if (!shirt.feet) p.arms.forEach(arm => limb(arm, 1, ['t', 's']));
   if (shirt.cane) { const [a, b] = p.arms[1].at(-1); block('t', a + 2, b, 2, 1); }
-  paint(x, hat.head || own?.head || shirt.head || HEAD, 9 + hx, 18 + hy, skin);
+  if (pose === 'head') { x.clearRect(0, 0, 32, 40); if (guest && !block14) guestHead(false); } // only the head, with all its hair
+  if (guest) {
+    if (block14) paint(x, blockHead(guest), 9 + hx, 18 + hy, face); else guestHead(true);
+    if (shirt.face && !block14) paint(x, shirt.face, 9 + hx, 18 + hy, face);
+  } else paint(x, hat.head || own?.head || shirt.head || HEAD, 9 + hx, 18 + hy, skin);
   if (hat.art) { const [ox, oy, rows] = hat.art; paint(x, rows, 9 + hx + ox, 18 + hy + oy, { ...bright, ...hat.colors }); }
   return heroCache[key] = c;
 }
