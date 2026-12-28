@@ -66,15 +66,17 @@ const canvas = document.getElementById('screen');
 let ctx = canvas.getContext('2d'), VW = 320, VH = 208;
 // One art pixel is the same whole number of device pixels everywhere. The page's
 // text and buttons use it too, through the CSS variable --px.
+// The page's own size: on iPhones innerWidth and innerHeight shrink when someone zooms in, this doesn't.
+const pageBox = () => document.getElementById('app').getBoundingClientRect();
 function resize() {
-  const box = canvas.parentElement.getBoundingClientRect(), dpr = devicePixelRatio || 1, tall = innerHeight > innerWidth;
+  const box = canvas.parentElement.getBoundingClientRect(), page = pageBox(), dpr = devicePixelRatio || 1, tall = page.height > page.width;
   // a phone shows the level edge to edge, bigger screens show more of the world around it
-  const roomy = Math.min(innerWidth, innerHeight) >= 500, high = innerHeight * (tall ? 0.72 : 1) * dpr, wide = innerWidth * dpr;
+  const roomy = Math.min(page.width, page.height) >= 500, high = page.height * (tall ? 0.72 : 1) * dpr, wide = page.width * dpr;
   let s = Math.floor(Math.min(high / (roomy ? 290 : 208), wide / (roomy ? 260 : 187)));
   // small windows: letters of at least 12 css pixels, as long as the level still fits around the player
   if (s < 1.5 * dpr) s = Math.max(s, Math.min(Math.ceil(1.5 * dpr), Math.floor(high / 150), Math.floor(wide / 187)));
   Game.px = Math.max(1, s) / dpr;
-  document.documentElement.classList.toggle('wide', !tall && innerWidth / Game.px >= 320); // room for two columns
+  document.documentElement.classList.toggle('wide', !tall && page.width / Game.px >= 320); // room for two columns
   document.documentElement.style.setProperty('--px', Game.px + 'px');
   VW = Math.ceil(box.width / Game.px); VH = Math.ceil(box.height / Game.px);
   canvas.width = VW; canvas.height = VH;

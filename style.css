@@ -6,7 +6,7 @@
 :root { color-scheme: dark; --px: 2px; --ink: #24102f; --coral: #ff6f6b; --yellow: #ffd23f; --white: #fff; --plum: #542a6c; --paper: #fff0d0; }
 * { box-sizing: border-box; min-width: 0; margin: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; }
+html, body { height: 100%; touch-action: manipulation; } /* no zooming in on a double tap */
 body { background: var(--ink); color: var(--white); font: calc(8 * var(--px)) / calc(12 * var(--px)) 'Party Pixel', ui-monospace, monospace; font-synthesis: none; overflow: hidden; font-smooth: never; -webkit-font-smoothing: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
 h1, h2 { font: inherit; font-weight: 700; text-wrap: balance; }
 h2 { color: var(--yellow); margin-bottom: calc(8 * var(--px)); }

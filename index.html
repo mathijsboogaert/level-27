@@ -5,6 +5,10 @@
 <title>Mathijs turns 27</title>
 <meta name="description" content="An invite you have to earn. Run, jump, grab the scroll.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// iPhones zoom in on a field with letters under 16 px and stay zoomed in. This stops that, pinching still works there.
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
+</script>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#24102f">
 <meta property="og:title" content="Mathijs turns 27. Press start.">

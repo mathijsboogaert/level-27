@@ -55,12 +55,12 @@
   // panels along the bottom push the scene up instead of covering it. The rent leaves it where it is, you're in the middle of a run
   function measure() {
     const p = Game.mode !== 'rent' && document.querySelector('.panel.low:not([hidden]), .panel.clear:not([hidden])');
-    Game.lift = p ? Math.ceil((innerHeight - p.getBoundingClientRect().top) / Game.px) - (p.classList.contains('clear') ? 24 : 26) : 0;
+    Game.lift = p ? Math.ceil((pageBox().height - p.getBoundingClientRect().top) / Game.px) - (p.classList.contains('clear') ? 24 : 26) : 0;
     snap(document.querySelector('.panel:not([hidden])')); document.querySelectorAll('#title h1, #title button').forEach(snap);
   }
   // keep bottom panels above the on-screen keyboard
   self.visualViewport?.addEventListener('resize', () => {
-    const v = visualViewport, covered = innerHeight - v.height * v.scale;
+    const v = visualViewport, covered = pageBox().height - v.height * v.scale;
     document.documentElement.style.setProperty('--keyboard', (covered > 80 ? Math.round(covered) : 0) + 'px'); measure();
   });
   addEventListener('resize', measure);
