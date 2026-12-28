@@ -6,6 +6,7 @@
   // numbers as tiles: [icon, value, what it is]
   const stats = (id, list) => $(id).replaceChildren(...list.map(([name, value, what]) => { const d = document.createElement('div'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${what}: ${value}`); d.append(icon(name), el('span', String(value))); return d; }));
   const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s-]+/g, ' ').trim();
+  const starts = (name, typed) => { const n = plain(name), t = plain(typed); return !!t && (n.startsWith(t) || n.split(' ').some(w => w.startsWith(t))); };
   let guest = null; // { name, rsvp, reply, time, points, host }
 
   // ---- guest list: the Google Sheet, or this device while there is none ----
@@ -19,6 +20,7 @@
         const listed = (PARTY.previewGuests || [body.name.trim()]).find(n => plain(n) === key);
         return listed ? { ok: true, ...saved, name: listed } : { ok: false, reason: 'unknown' };
       }
+      if (body.action === 'names') return { ok: true, names: (PARTY.previewGuests || []).filter(n => starts(n, body.letter)) };
       if (body.action === 'board') return { ok: true, board: localBoard() };
       const { time, points } = body.run || {}, best = time ? { time: Math.min(saved.time || time, time), points: Math.max(saved.points || 0, points) } : {};
       store.set('guest:' + key, { ...saved, name: body.name, ...best, ...(body.goingAs && { goingAs: body.goingAs }), ...(body.rsvp && { rsvp: body.rsvp }) });
@@ -371,11 +373,40 @@
     if (runs.length || here.wear) sendScore().catch(() => {});
     if (guest.time || guest.rsvp) home(welcome()); else if (afterName === 'play') play(); else if (guest.host) home(welcome()); else rsvp();
   }
+  // the guest list helps while you type. The names come from the Sheet, one letter at a time, never the whole list
+  const known = {}; // first letter -> promise of names
+  const closeNames = () => { $('names').hidden = true; $('names').replaceChildren(); $('name').setAttribute('aria-expanded', 'false'); $('name').removeAttribute('aria-activedescendant'); };
+  function pickName(name) { $('name').value = name; closeNames(); $('name').focus(); }
+  async function suggest() {
+    const typed = $('name').value, letter = plain(typed)[0];
+    if (!letter) return closeNames();
+    known[letter] ??= ask({ action: 'names', letter }).then(r => r.names || []).catch(() => { delete known[letter]; return []; });
+    const names = await known[letter];
+    if ($('name').value !== typed || $('who').hidden) return;
+    const match = names.filter(n => starts(n, typed)).sort((a, b) => a.localeCompare(b));
+    if (!match.length || (match.length === 1 && plain(match[0]) === plain(typed))) return closeNames();
+    $('names').replaceChildren(...match.map((n, i) => { const li = Object.assign(el('li', n), { id: 'name' + i }); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false'); return li; }));
+    $('names').hidden = false; $('name').setAttribute('aria-expanded', 'true'); $('name').removeAttribute('aria-activedescendant');
+    $('names').style.setProperty('--room', Math.max(60, $('name').getBoundingClientRect().top - 4 * Game.px) + 'px');
+  }
+  $('name').addEventListener('input', suggest);
+  $('name').addEventListener('blur', closeNames);
+  $('names').addEventListener('pointerdown', e => e.preventDefault()); // keeps the field, and the keyboard, in place
+  $('names').addEventListener('click', e => { const li = e.target.closest('li'); if (li) pickName(li.textContent); });
+  $('name').addEventListener('keydown', e => {
+    const all = [...$('names').children], at = all.findIndex(li => li.getAttribute('aria-selected') === 'true');
+    if (!all.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = (at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + all.length) % all.length;
+      all.forEach((li, i) => li.setAttribute('aria-selected', String(i === next))); all[next].scrollIntoView({ block: 'nearest' }); $('name').setAttribute('aria-activedescendant', all[next].id);
+    } else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); pickName(all[at].textContent); } else if (e.key === 'Escape') closeNames();
+  });
   $('nameForm').addEventListener('submit', async e => {
     e.preventDefault();
     const name = $('name').value.trim(), btn = $('nameForm').querySelector('.go');
     if (!name) return;
-    $('nameError').textContent = '';
+    $('nameError').textContent = ''; closeNames();
     if (plain(name) === plain(PARTY.host)) return enter({ name: PARTY.host, host: true });
     btn.disabled = true; btn.textContent = 'Checking';
     try {

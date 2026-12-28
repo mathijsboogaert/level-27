@@ -89,7 +89,10 @@
   <h2 tabindex="-1" class="head"><i data-pic="cake"></i><span id="whoTitle"></span></h2>
   <form id="nameForm">
     <label for="name">Your first name</label>
-    <input id="name" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="40" required>
+    <div class="combo">
+      <ul id="names" role="listbox" aria-label="Guests" hidden></ul>
+      <input id="name" role="combobox" aria-autocomplete="list" aria-controls="names" aria-expanded="false" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="40" required>
+    </div>
     <p id="nameError" class="error" role="alert"></p>
     <div class="row"><button id="whoBack" type="button" data-icon="left">Back</button><button class="go" data-icon="play">Enter</button></div>
   </form>

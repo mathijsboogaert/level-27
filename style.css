@@ -91,6 +91,13 @@ tr.me td { background: var(--coral); color: var(--ink); }
 p { margin-bottom: calc(8 * var(--px)); }
 label, legend, .label { display: block; margin: 0 0 calc(4 * var(--px)); padding: 0; }
 input:not([type=radio]), textarea { width: 100%; min-height: var(--tap); background: var(--white); color: var(--ink); padding: calc(5 * var(--px)) calc(6 * var(--px)); margin-bottom: calc(9 * var(--px)); resize: none; display: block; }
+/* names that match pop up above the field, so the keyboard and the buttons stay clear */
+.combo { position: relative; }
+.panel:has(#names:not([hidden])) { overflow: visible; }
+#names { position: absolute; left: 0; right: 0; bottom: calc(100% + 2 * var(--px)); z-index: 2; max-height: var(--room, none); overflow-y: auto; margin: 0; padding: var(--px); list-style: none; background: var(--ink); box-shadow: 0 0 0 var(--px) var(--yellow); }
+#names li { display: flex; align-items: center; min-height: var(--tap); padding: calc(3 * var(--px)) calc(6 * var(--px)); background: var(--white); color: var(--ink); cursor: pointer; }
+#names li + li { margin-top: var(--px); }
+#names li[aria-selected=true], #names li:hover { background: var(--yellow); }
 ::placeholder { color: #75667d; opacity: 1; }
 .error { color: #ffb3a8; }
 .error:empty, #status:empty, #boardNote:empty, #reply:empty { display: none; }
