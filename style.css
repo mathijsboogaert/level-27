@@ -262,15 +262,15 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 #players canvas { width: calc(78 * var(--px)); height: calc(93 * var(--px)); }
 #players b { font: var(--small); text-transform: uppercase; }
 #booth canvas { image-rendering: pixelated; }
-.picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(2 * var(--px)); margin-bottom: calc(4 * var(--px)); }
+.picks { display: grid; grid-template-columns: repeat(var(--sets), minmax(0, 1fr)); gap: calc(2 * var(--px)); margin-bottom: calc(4 * var(--px)); }
 #booth [hidden] { display: none; }
 #setsNote { margin: 0 0 calc(3 * var(--px)); color: #b9a6c6; }
-.picks span { min-height: var(--tap); }
+.picks span { min-height: var(--tap); justify-content: center; }
 #booth input:checked + span { background: #6a3b85; box-shadow: inset 0 0 0 var(--px) var(--yellow); }
 #booth input:checked + span b { color: var(--yellow); }
 #booth input:focus-visible + span { outline: var(--px) solid #58d0e0; outline-offset: var(--px); }
 #booth legend span { color: var(--yellow); }
 #booth .row { position: sticky; bottom: calc(-12 * var(--px)); background: var(--ink); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); margin-bottom: calc(-12 * var(--px)); }
 #outfit { margin-bottom: calc(2 * var(--px)); }
-.wide #booth { width: min(100%, calc(340 * var(--px))); }
+.wide #booth { width: min(100%, calc(400 * var(--px))); }
 .wide #booth .cols { display: grid; grid-template-columns: calc(164 * var(--px)) 1fr; column-gap: calc(8 * var(--px)); }

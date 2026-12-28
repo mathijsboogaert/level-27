@@ -182,7 +182,7 @@
     const old = store.get(scoreKey()) || {}, better = !before || time < before || Game.points > (pointsBefore || 0);
     const run = { time, points: Game.points, ticks: Game.ticks, candles: [...Game.taken], secrets: [...Secrets.found], path: Fun.rec };
     store.set(scoreKey(), { ...old, candles: guest.candles, wear: !!outfit.trim(), runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
-    home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points'], ['egg', `${secrets}/${SECRETS}`, 'Secrets']],
+    home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
       text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') + (fresh ? ' Your dressing room has something new.' : '') });
     fresh = false;
   }
@@ -236,16 +236,17 @@
   Game.onSplit = diff => toast(Math.abs(diff) < 0.05 ? 'Neck and neck with yourself!' : `${Math.abs(diff).toFixed(1)} s ${diff < 0 ? 'ahead of' : 'behind'} your best`, 'flag');
   Game.onFall = () => toast(['Mind the gap!', 'Gravity 1, you 0', 'The party is up here!'][Math.floor(Math.random() * 3)], 'heartbreak');
   Game.onDuck = () => $('toast').classList.remove('show'); // the gift shows where to go, hint() how
-  Game.onBridge = () => toast('Click! A secret bridge!', 'crown');
+  Game.onBridge = () => toast('Rook takes pawn! A secret bridge!', 'crown');
   Game.onBoom = () => toast('Boom! What was under there?', 'bomb');
   Game.onBoo = () => toast('Boo! Only disco can stop it!', 'ghost');
   // the first time a secret is found, its hat and suit go into the dressing room
   let fresh = false;
-  Game.onSecret = (id, n) => {
-    const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!' }[id]} `, sets = unlocked();
-    if (sets.includes(id)) return toast(`${found}Secret ${n} of ${SECRETS}!`, 'egg');
-    store.set(setsKey(), [...sets, id]); fresh = true;
-    toast(`${found}Unlocked: ${[HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ')}!`, 'shirt', 4500);
+  Game.onSecret = id => {
+    const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!', swamp: 'Get out of my swamp!' }[id]}`, sets = unlocked();
+    if (!sets.includes(id)) store.set(setsKey(), [...sets, id]);
+    const set = [HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ');
+    if (sets.includes(id) || !set) return toast(found, 'egg');
+    fresh = true; toast(`${found} Unlocked: ${set}!`, 'shirt', 4500);
   };
   Game.onLadder = () => toast('Up you go!');
   Game.onSnake = () => toast('Sssorry! Down you go!', 'snake');
@@ -346,8 +347,11 @@
     const label = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'radio', name: kind, value: id }), box = el('span');
     input.setAttribute('aria-label', name); cv.style.width = `calc(${cv.width} * var(--px))`; box.append(cv); label.append(input, box); return label;
   };
-  $('hats').append(...HATS.map(h => pick('hat', h, trimmed(20, 14, c => { if (!h.art) return paint(c, HEAD, 3, 0, ME); const rows = h.art[2], w = Math.max(...rows.map(r => r.length)); paint(c, rows, (20 - w) >> 1, (14 - rows.length) >> 1, { ...PAL, o: ME.o, ...h.colors }); }))));
-  $('shirts').append(...SHIRTS.map(t => pick('shirt', t, trimmed(20, 14, c => c.drawImage(heroSprite('boy bald ' + t.id), 6, 31, 20, 8, 0, 3, 20, 8)))));
+  // each set in its own column, what has no partner comes last
+  const inRow = (list, kind) => { const sets = Object.values(SETS).map(s => list.find(p => p.id === s[kind])).filter(Boolean); return [list[0], ...sets, ...list.slice(1).filter(p => !sets.includes(p))]; };
+  $('hats').append(...inRow(HATS, 'hat').map(h => pick('hat', h, trimmed(20, 14, c => { if (!h.art) return paint(c, h.head || HEAD, 3, 0, ME); const rows = h.art[2], w = Math.max(...rows.map(r => r.length)); paint(c, rows, (20 - w) >> 1, (14 - rows.length) >> 1, { ...PAL, o: ME.o, ...h.colors }); }))));
+  $('shirts').append(...inRow(SHIRTS, 'shirt').map(t => pick('shirt', t, trimmed(20, 14, c => c.drawImage(heroSprite('boy bald ' + t.id), 6, 31, 20, 9, 0, 2, 20, 9)))));
+  $('wardrobe').style.setProperty('--sets', Math.max(HATS.length, SHIRTS.length));
   // the big ones, standing on the same line
   function showBig(canvas, sprite, tint) {
     // the same picture, every pixel 3 x 3: the only place where pixels get bigger, on Mathijs's request
@@ -376,7 +380,8 @@
     document.querySelectorAll('#wardrobe input').forEach(i => { i.closest('label').hidden = !has(i.name, i.value); });
     // one thing is nothing to choose from
     document.querySelectorAll('#wardrobe fieldset').forEach(f => { f.hidden = f.querySelectorAll('label:not([hidden])').length < 2; });
-    const n = unlocked().length, all = Object.keys(SETS).length; $('setsNote').textContent = n < all ? `Find secrets to get more: ${n}/${all}` : `All ${all} secrets found!`;
+    // how many there are stays a secret too
+    $('setsNote').textContent = unlocked().length < Object.keys(SETS).length ? 'Unlock suits by finding secrets' : 'You found every secret!';
     $('later').hidden = !fromHome;
     $('outfit').value = outfit; dress(); show('booth', fromHome ? 'party' : 'booth');
   }

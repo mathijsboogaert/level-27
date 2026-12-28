@@ -44,6 +44,8 @@ const HATS = [
   { id: 'top', name: 'Top hat', colors: { T: '#1f1b1b', L: '#575050', l: '#6e6765' }, art: [0, -7, ['...oooooooo', '..oLTTTTTTTo', '..oLTTTTTTTo', '..oLTTTTTTTo', '..ollllllllo', '.oooooooooooo', 'oLTTTTTTTTTTTo', '.oooooooooooo']] },
   // drawn by Mathijs
   { id: 'ogre', name: 'Shrek ears', art: [-2, -1, ['.oo............oo', 'oIIo..........oIIo', 'oIiio........oiiIo', '.oooio......oiooo', '....o........o']] },
+  // drawn by Mathijs, a whole new head
+  { id: 'creeper', name: 'Creeper head', head: ['.oooooooooooo', 'osssssssssssso', 'osssssssssssso', 'osssssssssssso', 'osssssssssssso', 'ossggssssggsso', 'osgoWggggoWgso', 'osgoWgssgoWgso', 'ossggssssggsso', 'opsssppppssspo', 'opppppppmppppo', 'opppppmmpppppo', 'oppppppppppppo', '.oooooooooooo'] },
 ];
 const SHIRTS = [
   { id: 'duck', name: 'Duck shirt' },
@@ -55,14 +57,17 @@ const SHIRTS = [
   // drawn by Mathijs, with a monocle, a moustache and a cane in the front hand
   { id: 'banker', name: 'Banker suit', colors: { t: '#1f1b1b', h: '#575050' }, cane: true, torso: ['otttWWttto', 'ottttWttto', 'otttttttto', 'otttttttto', 'oohhhhhhoo'],
     head: ['....oooooo', '..oossssssoo', '.osssssssssso', 'osssssssssssso', 'osssssssssssso', 'ossssssssggsso', 'ossWosssgWogso', 'ossWosssgWogso', 'oeseeeeeeggseo', 'opeWeWWWWeWepo', 'opppWWWWWWpppo', '.oppppmmppppo', '..oppppppppo', '...oooooooo'] },
+  // drawn by Mathijs: no arms, and feet that move by themselves
+  { id: 'creeper', name: 'Creeper suit', colors: { D: '#1d5e1f', d: '#368739', l: '#41a644' }, body: ['oDdDdlDo', 'odDlDddo', 'odldDddo'], feet: [['oodDl', 'odddd', 'odldo', 'oDdlo', 'ooooo'], ['ddDoo', 'dDldo', 'oddlo', 'oDdDo', 'ooooo']] },
 ];
 // Bald, the duck shirt and what's marked free are always there. Every secret unlocks a hat and a suit: change the pairs here.
 const SETS = {
   duck: { hat: 'duck', shirt: 'duckling' },
   rook: { hat: 'crown', shirt: 'dress' },
-  bomb: { hat: 'ogre', shirt: 'ogre' },
+  bomb: { hat: 'creeper', shirt: 'creeper' },
   ghost: { hat: 'cake', shirt: 'rainbow' },
   rent: { hat: 'top', shirt: 'banker' },
+  swamp: { hat: 'ogre', shirt: 'ogre' },
 };
 
 // ---- the mobs: fruit with legs and a bad mood ----
@@ -187,7 +192,7 @@ function heroSprite(look, pose = 'idle') {
     dots.forEach(([a, b]) => { block('o', a - 1, b, size + 2, size); block('o', a, b - 1, size, size + 2); });
     dots.forEach(([a, b], i) => block(colors[+(i >= dots.length - 2)], a, b, size, size));
   };
-  p.legs.forEach((leg, i) => {
+  if (!shirt.feet) p.legs.forEach((leg, i) => {
     limb(leg, 2, ['h', 'h']);
     const [a, b, w, h] = p.shoes[i];
     block('o', a - 1, b, w + 2, h); block('o', a, b - 1, w, h + 2); block('g', a, b, w, h);
@@ -195,10 +200,16 @@ function heroSprite(look, pose = 'idle') {
   });
   if (shirt.skirt) { paint(x, shirt.skirt, 9, 36 + p.body, bright); p.shoes.forEach(([a, b, w, h]) => block('g', a, b, w, h)); }
   const [hx, hy] = p.head;
-  if (shirt.torso) paint(x, shirt.torso, 11, 32 + p.body, bright); else paint(x, TORSO, 11, 32 + p.body, pal);
-  p.arms.forEach(arm => limb(arm, 1, ['t', 's']));
+  if (shirt.feet) { // apart on a step, one up on a pass
+    const wide = /walk[02]|fall|jump/.test(pose), up = { walk1: 0, walk3: 1, jump: 1 }[pose];
+    if (p.body) paint(x, shirt.body.slice(-1), 12, 34, bright);
+    paint(x, shirt.body, 12, 32 + p.body, bright);
+    shirt.feet.forEach((foot, i) => paint(x, foot, 11 + i * 5 + (wide ? i * 2 - 1 : 0), 35 - (up === i), bright));
+    if (wide) paint(x, ['dd', 'dd', 'oo'], 15, 35, bright);
+  } else if (shirt.torso) paint(x, shirt.torso, 11, 32 + p.body, bright); else paint(x, TORSO, 11, 32 + p.body, pal);
+  if (!shirt.feet) p.arms.forEach(arm => limb(arm, 1, ['t', 's']));
   if (shirt.cane) { const [a, b] = p.arms[1].at(-1); block('t', a + 2, b, 2, 1); }
-  paint(x, shirt.head || HEAD, 9 + hx, 18 + hy, ME);
+  paint(x, hat.head || shirt.head || HEAD, 9 + hx, 18 + hy, ME);
   if (hat.art) { const [ox, oy, rows] = hat.art; paint(x, rows, 9 + hx + ox, 18 + hy + oy, { ...bright, ...hat.colors }); }
   return heroCache[key] = c;
 }

@@ -1,18 +1,20 @@
 // The level, physics and drawing. ui.js tells it who is playing and when to start.
-const T = 16, ROWS = 13, GROUND = 11, LEVEL_W = 178, HOUSE_X = 166, BOOTH_X = 155, START_X = 18.5;
+const T = 16, ROWS = 13, GROUND = 11, END_W = 178, LEVEL_W = 192, // the street seems to end at END_W
+  HOUSE_X = 166, BOOTH_X = 155, START_X = 18.5;
 
 const LEVEL = {
-  gaps: [[30, 2], [57, 3], [84, 3], [90, 2], [118, 3]],
+  gaps: [[30, 2], [57, 3], [84, 3], [90, 2], [118, 3], [183, 4]],
   dice: [[22, 5], [72, 3], [109, 6]],        // x, number on top. Two tiles wide and high
   rooks: [[44, '#fff0d0']], // two tiles wide, three high
   ladder: [82, 5],                           // x, top row. Touch it and up you go
   snakes: [[41, 4, 38.5], [116, 4, 112.5]],  // head x, head row, tail x. Step on the head and down you go
   secrets: { // see secrets.js
-    egg: 130, rook: [102, 104], // x, and for the rook the x it slides to after a bump
-    bridge: [106, 5, 3], bomber: [74, 3], // the bridge the rook opens: x, y, width. The bomb's walk, and later the hole: x, width
+    egg: 130, rook: [102, 104, 100], // x, and for the rook the x it starts on, slides to from the left, and the pawn it takes from the right
+    bridge: [102, 5, 7], bomber: [74, 3], // the bridge the rook opens: x, y, width. The bomb's walk, and later the hole: x, width
     ghost: [53, 56.5, 2.4], // from, to, row. Right after a present with disco mode in it
     street: [69, 5, 3], // the property space: x, y, width. One jump up from the orange bricks
-    prizes: { rent: [70, 3], duck: [135, 2], rook: [107, 4], bomb: [75, 12] },
+    prizes: { rent: [70, 3], duck: [135, 2], rook: [107, 4], bomb: [75, 12], swamp: [189, 9] },
+    mud: [183, 4], cave: [178, 191, 3, 179], // past the exit. The pool: x, width. The cave under it: from, to, ceiling row, x of the ladder
   },
   bricks: [ // x, y, colour
     [26, 7, '#7a3fc0'], [27, 7, '#7a3fc0'], [28, 7, '#7a3fc0'], [27, 6, '#7a3fc0'], [36, 8, '#ffd23f'], [37, 8, '#ffd23f'], [36, 7, '#ffd23f'], [37, 7, '#ffd23f'],
@@ -48,7 +50,8 @@ const Game = {
 };
 
 const solid = new Map(); // "x,y" -> kind
-const at = (x, y) => solid.get(x + ',' + y);
+let world = solid; // the cave has its own squares, see secrets.js
+const at = (x, y) => world.get(x + ',' + y);
 const inGap = x => LEVEL.gaps.some(([g, w]) => x >= g && x < g + w);
 (function buildLevel() {
   const put = (x, y, k) => solid.set(x + ',' + y, k);
@@ -101,6 +104,13 @@ function drawRook(R, px, py, color) {
   R(INK, px + 13, py + 20, 6, 12); R(INK, px + 14, py + 19, 4, 1); R('#f08a24', px + 14, py + 21, 4, 11); R('#ffd23f', px + 14, py + 24, 3, 8); R(INK, px + 14, py + 26, 4, 1);
 }
 
+// past the end: a hollow tree stump and reeds around the mud
+function swampEdge(c, R) {
+  const { mud: [mx, mw], cave: [, , , lx] } = LEVEL.secrets, y = GROUND * T, x = lx * T - 6, INK = '#24102f';
+  R(INK, x + 2, y - 15, 24, 15); R(INK, x - 1, y - 4, 30, 4); R('#9a5a2c', x + 3, y - 13, 22, 13); R('#9a5a2c', x, y - 3, 28, 3); R('#c98a4b', x + 4, y - 11, 3, 10); R('#54291b', x + 19, y - 12, 5, 12); R('#54291b', x + 11, y - 9, 1, 6); R('#54291b', x + 15, y - 6, 1, 6);
+  R(INK, x + 1, y - 17, 26, 5); R('#e3c48f', x + 2, y - 16, 24, 3); R('#3a1c12', x + 6, y - 16, 16, 3);
+  for (const [a, h] of [[mx * T - 13, 17], [mx * T - 8, 23], [mx * T - 4, 14], [(mx + mw) * T + 3, 20], [(mx + mw) * T + 8, 15], [(mx + mw) * T + 14, 25]]) { R('#2b9a83', a, y - h, 1, h); R('#52c9a0', a + 1, y - h + 6, 1, h - 6); R(INK, a - 1, y - h - 1, 4, 8); R('#9a5a2c', a, y - h, 2, 6); R('#c98a4b', a, y - h, 1, 5); }
+}
 const levelArt = (() => {
   const deepest = ROWS * T + 80, cv = makeCanvas(LEVEL_W * T, deepest), c = cv.getContext('2d'), INK = '#24102f';
   const R = (...a) => rect(c, ...a), top = GROUND * T, noise = n => (n * 7919 + (n * n * 31) % 977) % 101;
@@ -154,7 +164,8 @@ const levelArt = (() => {
     else if (n % 3 === 1) { R('#7fb08a', px - 6, top + 9, 13, 1); R('#7fb08a', px - 4, top + 11, 9, 1); R('#7fb08a', px - 2, top + 13, 5, 1); }
     else { pixelText(c, '1', px - 5, top + 9, '#e5344e'); R('#3fae5a', px + 1, top + 10, 5, 3); R('#8fdc7c', px + 1, top + 10, 5, 1); R('#24793f', px + 3, top + 11, 1, 1); }
   };
-  ground(60, 84, path); ground(121, LEVEL_W, path);
+  ground(60, 84, path); ground(121, END_W, path); ground(END_W, LEVEL_W, grass);
+  swampEdge(c, R);
   ground(92, 118, (x, px) => { // card table
     R(INK, px, top, T, 6); R('#f0b878', px, top + 1, T, 1); R('#c98a4b', px, top + 2, T, 2); R('#9a5a2c', px, top + 4, T, 1);
     R('#24793f', px, top + 6, T, 12); R('#1b5f38', px, top + 6, T, 2); R(INK, px, top + 18, T, 1);
@@ -347,12 +358,14 @@ const overlaps = (x, y, w, h, fn) => {
 };
 const blocked = (x, y, w, h) => overlaps(x, y, w, h, k => k !== 'plank');
 
+// nothing shows that the street goes on, until you're past the door
+const camEnd = () => (Secrets.under || P.x > HOUSE_X * T + 70 ? LEVEL_W : END_W) * T - VW;
 function step() {
   if (Fun.freeze) return void Fun.freeze--; // a blink of standstill makes a hit land
   Game.time++;
   bits = bits.filter(b => (b.x += b.vx, b.y += b.vy, b.vy += b.g, --b.life > 0));
   if (Game.mode === 'booth' || Game.mode === 'play') {
-    const target = Math.max(0, Math.min(P.x - VW * (Game.mode === 'booth' ? 0.5 : 0.4), LEVEL_W * T - VW));
+    const target = Math.max(0, Math.min(P.x - VW * (Game.mode === 'booth' ? 0.5 : 0.4), camEnd()));
     cam += (target - cam) * 0.12;
   }
   Fun.fireworks();
@@ -361,6 +374,7 @@ function step() {
   if (Game.hasScroll && (Game.ticks || P.x > START_X * T)) { Game.ticks++; Fun.record(); }
   if (P.slide) return slide();
   if (P.climb) return climb();
+  if (Secrets.rise) return Secrets.up();
   const k = Game.keys;
   const want = (k.right ? 1 : 0) - (k.left ? 1 : 0);
   P.vx += (want * Fun.topSpeed(want) - P.vx) * (P.ground ? 0.18 : 0.11);
@@ -373,7 +387,7 @@ function step() {
 
   if (P.vy >= 0) P.boost = false;
 
-  const nx = Math.max(0, Math.min(P.x + P.vx, Game.hasScroll ? Game.dressed ? HOUSE_X * T + 43 : BOOTH_X * T + 19 : (LEVEL.scroll[0] + 4) * T));
+  const nx = Math.max(0, Math.min(P.x + P.vx, Game.hasScroll ? Game.dressed ? LEVEL_W * T - 12 : BOOTH_X * T + 19 : (LEVEL.scroll[0] + 4) * T));
   if (blocked(nx, P.y, P.w, P.h)) { P.vx = 0; Secrets.push(want); } else P.x = nx;
 
   const oldBottom = P.y + P.h, ny = P.y + P.vy;
@@ -416,7 +430,7 @@ function step() {
 
   Fun.step();
   Secrets.step();
-  if (Game.mode !== 'play') return;
+  if (Game.mode !== 'play' || Secrets.under) return;
   for (const c of mobs) {
     if (c.dead) { c.dead++; continue; }
     if (Math.abs(c.x - P.x) > VW) continue;
@@ -445,7 +459,7 @@ function step() {
     } else if (!missed && P.x > sx + 40) { missed = true; Game.onMissed(); }
   } else if (!Game.dressed && P.ground && Math.abs(P.x + 5 - BOOTH_X * T - 24) < 5) {
     P.vx = 0; P.x = BOOTH_X * T + 19; Game.mode = 'booth'; Game.keys = {}; Sound.play('bump'); Game.onBooth();
-  } else if (P.x > HOUSE_X * T + 40) {
+  } else if (P.x > HOUSE_X * T + 40 && P.x < HOUSE_X * T + 66 && P.y + P.h > GROUND * T - 48) { // a really good jump goes over the door
     P.vx = 0; Game.mode = 'door'; Game.keys = {}; Sound.play('win'); Fun.disco = 0; Fun.finale = 14 * (2 + Math.round(Game.candles / 5)); Game.onDoor();
   }
 }
@@ -459,7 +473,7 @@ function climb() {
   if (P.climb++ % 8 === 1) Sound.play('pellet', P.climb >> 3);
   P.x += Math.max(-1, Math.min(1, x - P.x)); P.y = Math.max(top, P.y - 2);
   if (P.y === top) { P.climb = 0; P.x = x; P.ground = true; P.coyote = 6; }
-  cam += (Math.max(0, Math.min(P.x - VW * 0.4, LEVEL_W * T - VW)) - cam) * 0.12;
+  cam += (Math.max(0, Math.min(P.x - VW * 0.4, camEnd())) - cam) * 0.12;
 }
 function slide() {
   const s = P.slide, [x0] = snakeAt(s.snake, s.t);
@@ -468,7 +482,7 @@ function slide() {
   if (x !== x0) P.dir = x > x0 ? 1 : -1;
   P.x = x - 5; P.y = y - P.h - 2; P.vx = P.vy = 0; P.ground = false;
   if (s.t === 1) { P.slide = null; P.y = GROUND * T - P.h; P.ground = true; P.land = 16; Sound.play('bump'); burst(P.x + 5, GROUND * T - 4, ['#3fae5a', '#ffd23f'], 8); }
-  cam += (Math.max(0, Math.min(P.x - VW * 0.4, LEVEL_W * T - VW)) - cam) * 0.12;
+  cam += (Math.max(0, Math.min(P.x - VW * 0.4, camEnd())) - cam) * 0.12;
 }
 // true when that was the last one
 function loseLife() {
@@ -605,7 +619,8 @@ const star = (x, y, r) => { rect(ctx, '#ffffff', x - r, y, r * 2 + 1, 1); rect(c
 
 function drawWorld(oy) {
   const c = camPx(), t = Game.time, still = reducedMotion;
-  backdrop(cam / (LEVEL_W * T - VW), cam, oy);
+  if (Secrets.under) return Secrets.drawCave(c, oy);
+  backdrop(Math.min(1, cam / (END_W * T - VW)), cam, oy);
   lights(128 * T, 177 * T, oy + 34, c);
   ctx.drawImage(levelArt, -c, oy);
   // a panel can push the scene up past the end of the soil: repeat the last rows below it
@@ -748,13 +763,14 @@ function draw() {
   }
   if (Game.mode === 'scroll') ctx.drawImage(sprites.loose, Math.round(P.x + 5 - cam) - 14, Math.round(oy + P.y) - 22);
   if (Game.mode !== 'booth' && Game.mode !== 'door' && Game.mode !== 'over' && !(P.hurt >> 2 & 1)) {
-    const pose = Game.mode === 'scroll' || P.climb ? 'jump' : P.slide ? 'fall'
+    const pose = Game.mode === 'scroll' || P.climb || Secrets.rise ? 'jump' : P.slide ? 'fall'
       : !P.ground ? (P.vy < 0.5 ? 'jump' : 'fall')
       : Math.abs(P.vx) > 0.3 ? 'walk' + (Math.floor(P.x / 9) % 4 + 4) % 4
       : P.land ? 'land' : Game.time >> 5 & 1 ? 'breathe' : 'idle';
     if (Secrets.ride && Game.mode === 'play') Secrets.drawRide(Math.round(P.x) + 5 - camPx(), oy + Math.round(P.y) + P.h);
-    else person(Game.costume, pose, Math.round(P.x) + 5 - camPx(), oy + Math.round(P.y) + P.h, P.climb ? P.climb >> 3 & 1 : P.dir < 0); // hand over hand on the ladder
+    else person(Game.costume, pose, Math.round(P.x) + 5 - camPx(), oy + Math.round(P.y) + P.h, P.climb || Secrets.rise ? (P.climb || Secrets.rise) >> 3 & 1 : P.dir < 0); // hand over hand on the ladder
   }
+  Secrets.drawFront(camPx(), oy);
   floats = floats.filter(f => f.life-- > 0);
   for (const f of floats) { const x = Math.round(f.x - cam - 6), y = Math.round(oy + f.y - 14 + f.life / 4); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pixelText(ctx, f.text, x + a, y + b, '#24102f'); pixelText(ctx, f.text, x, y, f.text !== '100' ? '#ffd23f' : '#ffffff'); }
   for (const b of bits) rect(ctx, b.c, Math.round(b.x - cam), Math.round(oy + b.y), 2, 2);
@@ -810,7 +826,7 @@ const Sound = {
       stomp: () => { this.tone(400 * up, t, 0.14, 0.06, 'square', 90); if (n) seq([659 * up, 880 * up], 0.05, 0.1); },
       pop: () => { this.tone(1200, t, 0.05, 0.05, 'square', 300); this.tone(260, t + 0.03, 0.22, 0.04, 'square', 880); }, gift: () => seq([659, 784, 988, 1319], 0.05, 0.12), hurt: () => this.tone(300, t, 0.25, 0.05, 'sawtooth', 90),
       quack: () => { this.tone(560, t, 0.08, 0.05, 'sawtooth', 400); this.tone(500, t + 0.1, 0.13, 0.05, 'sawtooth', 300); }, flap: () => this.tone(170, t, 0.07, 0.03, 'square', 260), crack: () => { this.tone(900 * up, t, 0.04, 0.05, 'square', 200); this.tone(700 * up, t + 0.05, 0.05, 0.04, 'square', 150); },
-      push: () => this.tone(90, t, 0.16, 0.06, 'square', 60), boom: () => { this.tone(180, t, 0.5, 0.09, 'sawtooth', 30); this.tone(90, t, 0.6, 0.09, 'square', 25); },
+      mud: () => { this.tone(160, t, 0.3, 0.06, 'square', 50); this.tone(90, t + 0.12, 0.35, 0.05, 'square', 40); }, push: () => this.tone(90, t, 0.16, 0.06, 'square', 60), boom: () => { this.tone(180, t, 0.5, 0.09, 'sawtooth', 30); this.tone(90, t, 0.6, 0.09, 'square', 25); },
       slide: () => this.tone(900, t, 1, 0.045, 'square', 160), fall: () => this.tone(500, t, 0.5, 0.05, 'square', 70), win: () => seq([523, 523, 659, 784, 1047], 0.11, 0.2) })[name]?.();
   },
   // the tunes themselves are in the songs below, up = semitones higher than written
