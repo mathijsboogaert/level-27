@@ -41,9 +41,29 @@
     $('toast').classList.remove('show');
     Game.keys = {};
     measure();
+    guardBack(panel);
     if (panel && panel !== 'title') { $(panel).scrollTop = 0; $(panel).querySelector('[tabindex="-1"]')?.focus({ preventScroll: true }); }
     else document.activeElement?.blur();
   }
+  // ---- the phone's back button: one step back in the game, instead of leaving it halfway a run ----
+  // Everything you can step back from adds a page to the browser's history, going back takes it off again
+  let guarded = !!history.state?.party;
+  function guardBack(panel) {
+    if (guarded || ['title', 'who', 'home', 'menu', 'over'].includes(panel)) return;
+    try { history.pushState({ party: true }, ''); guarded = true; } catch {} // not allowed in some previews
+  }
+  addEventListener('popstate', e => {
+    guarded = !!e.state?.party;
+    if (guarded) return; // forward again
+    const mode = Game.mode, open = panels.find(p => !$(p).hidden);
+    if (mode === 'play') return pause();
+    if (mode === 'pause' && open !== 'menu') return show('menu', 'pause');
+    if (mode === 'party' && open !== 'home') return home();
+    if (mode === 'scroll' && open || mode === 'booth') { show(null, 'play'); return pause(); }
+    if (mode === 'title' && ['rsvp', 'scroll'].includes(open)) return show('title', 'title');
+    if (['scroll', 'door', 'rent'].includes(mode)) return guardBack(); // almost there, or first the rent
+    history.back(); // nothing to step back to: leave
+  });
   // centred things can land on half an art pixel: move them onto the grid
   function snap(e) {
     if (!e) return;
@@ -52,10 +72,14 @@
     // panels at the bottom go down instead of up, so nothing shows underneath
     const x = off(r.left), y = off(r.top); e.style.translate = `${x}px ${e.matches('.low') && y < -0.01 ? y + Game.px : y}px`;
   }
+  // the invite shows an arrow while there's more to read below
+  const more = page => page.classList.toggle('more', page.scrollHeight - page.clientHeight - page.scrollTop > 2 * Game.px);
+  document.querySelectorAll('.page').forEach(page => page.addEventListener('scroll', () => more(page)));
   // panels along the bottom push the scene up instead of covering it. The rent leaves it where it is, you're in the middle of a run
   function measure() {
     const p = Game.mode !== 'rent' && document.querySelector('.panel.low:not([hidden]), .panel.clear:not([hidden])');
     Game.lift = p ? Math.ceil((pageBox().height - p.getBoundingClientRect().top) / Game.px) - (p.classList.contains('clear') ? 24 : 26) : 0;
+    document.querySelectorAll('.page').forEach(more);
     snap(document.querySelector('.panel:not([hidden])')); document.querySelectorAll('#title h1, #title button').forEach(snap);
   }
   // keep bottom panels above the on-screen keyboard
@@ -261,7 +285,7 @@
     $('menuNote').textContent = ''; $('menuRsvp').hidden = !!guest.host;
     Sound.hush(); show('menu', 'pause'); $('resume').focus({ preventScroll: true });
   }
-  function resume() { show(null, 'play'); Sound.music(); }
+  function resume() { Sound.unlock(); show(null, 'play'); Sound.music(); }
   $('pause').addEventListener('click', pause);
   $('resume').addEventListener('click', resume);
   $('restart').addEventListener('click', play);
@@ -411,15 +435,16 @@
   $('later').addEventListener('click', () => home());
   // a new outfit also goes into an answer that's already on the guest list
   async function wear() {
-    const btn = $('boothForm').querySelector('.go'), name = outfit.trim();
+    const btn = $('boothForm').querySelector('.go'), name = outfit.trim(), me = guest;
     let sent = true;
     if (guest.rsvp?.coming === 'yes' && guest.rsvp.goingAs !== name) {
       const a = { ...guest.rsvp, goingAs: name };
       btn.disabled = true; btn.textContent = 'Saving';
-      try { sent = (await ask({ action: 'save', name: guest.name, rsvp: a })).ok; if (sent) guest.rsvp = a; } catch { sent = false; }
+      try { sent = (await ask({ action: 'save', name: guest.name, rsvp: a })).ok; if (sent) me.rsvp = a; } catch { sent = false; }
       btn.disabled = false; btn.textContent = 'Wear it';
+      if (guest !== me || $('booth').hidden) return; // already somewhere else
     } else if (!guest.solo) {
-      store.set(draftKey(), { ...(store.get(draftKey()) || guest.rsvp), goingAs: name });
+      keepDraft({ ...(draft() || guest.rsvp), goingAs: name });
     }
     if (guest.time && !guest.solo) store.set(scoreKey(), { ...store.get(scoreKey()), wear: true }); // the leaderboard shows what they wear, also without an RSVP
     home({ icon: 'shirt', title: `Suits you, ${guest.name}!`, text: sent ? '' : "Your new outfit didn't reach the guest list. Check your internet and wear it again." });
@@ -447,7 +472,7 @@
     guest = { ...g, time: times.length ? Math.min(...times) : 0, points: Math.max(g.points || 0, ...runs.map(r => r.points)), candles: here.candles || 0 };
     store.set('last', guest.name);
     Game.guestName = guest.name;
-    setOutfit(store.get(draftKey())?.goingAs || guest.rsvp?.goingAs || guest.goingAs || '');
+    setOutfit(draft()?.goingAs || guest.rsvp?.goingAs || guest.goingAs || '');
     Game.candles = guest.candles; wearLook();
     if (runs.length || here.wear) sendScore().catch(() => {});
     if (guest.time || guest.rsvp) home(welcome()); else if (afterName === 'play') play(); else if (guest.host) home(welcome()); else rsvp();
@@ -502,11 +527,21 @@
   const coming = () => document.querySelector('input[name=coming]:checked')?.value || '';
   const fields = ['goingAs', 'bringing', 'message'];
   const values = () => ({ coming: coming(), ...Object.fromEntries(fields.map(f => [f, $(f).value])) });
-  const saveDraft = () => store.set(draftKey(), values());
+  // An answer that isn't sent yet stays on this device, with the sent answer it was meant to change (base).
+  // Was there a newer answer since, from another phone? Then that one counts and the draft is gone.
+  const answer = r => r ? JSON.stringify([r.coming, ...fields.map(f => r[f] || '')]) : '';
+  function draft() {
+    const d = store.get(draftKey());
+    if (d && (d.base || '') !== answer(guest.rsvp)) { store.set(draftKey(), null); return null; }
+    return d;
+  }
+  const keepDraft = d => store.set(draftKey(), { ...d, base: answer(guest.rsvp) });
+  const saveDraft = () => keepDraft(values());
   function rsvp() {
     const paused = Game.mode === 'pause'; $('menuNote').textContent = '';
     if (!paused) Sound.music('');
-    const r = guest.rsvp, d = { ...(store.get(draftKey()) || r) };
+    const r = guest.rsvp, d = { ...(draft() || r) };
+    $('rsvpWhen').lastElementChild.textContent = `${PARTY.when}${PARTY.time ? ', ' + PARTY.time : ''}. ${PARTY.where}`;
     if (outfit.trim()) d.goingAs = outfit; // fresh from the dressing room
     $('hello').textContent = `Hi ${guest.name}!`;
     $('status').textContent = !r ? '' : r.coming === 'yes' ? `You're in${r.goingAs ? ` as ${r.goingAs}` : ''}! New plan? Change it below.` : "You can't make it, and that's okay. Plans changed? Change it below.";
@@ -520,20 +555,28 @@
   }
   $('back').addEventListener('click', () => Game.mode === 'pause' ? show('menu', 'pause') : Game.mode === 'party' ? home() : openScroll('rsvp'));
   $('rsvpForm').addEventListener('input', () => { $('ifYes').hidden = coming() !== 'yes'; setOutfit($('goingAs').value); saveDraft(); });
+  // the answer came through, or didn't, while they already went on: say so without interrupting
+  function meanwhile(me, text) {
+    if (guest !== me) return;
+    if (Game.mode === 'play') toast(text, 'scroll', 4000); else if (!$('menu').hidden) $('menuNote').textContent = text; else if (!$('home').hidden) home({ ...head, text });
+  }
   $('rsvpForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const a = values(), btn = $('send');
+    const a = values(), btn = $('send'), me = guest, key = draftKey(), here = () => guest === me && !$('rsvp').hidden; // they can walk away while it's sending
     fields.forEach(f => { a[f] = a[f].trim(); });
     if (a.coming !== 'yes') a.goingAs = a.bringing = '';
     btn.disabled = true; btn.textContent = 'Sending'; $('sendError').textContent = '';
     try {
-      const r = await ask({ action: 'save', name: guest.name, rsvp: a });
+      const r = await ask({ action: 'save', name: me.name, rsvp: a });
       if (!r.ok) throw new Error(r.reason);
-      guest.rsvp = a; setOutfit(a.goingAs); store.set(draftKey(), null);
-      if (Game.mode === 'pause') { $('menuNote').textContent = a.coming === 'yes' ? `See you there, ${guest.name}! Now finish your run.` : `Too bad, ${guest.name}! You can still finish your run.`; show('menu', 'pause'); }
-      else home(a.coming === 'yes' ? { icon: 'cake', title: `See you there, ${guest.name}!`, text: Game.candles === 27 ? 'All 27 candles lit. Now go practise blowing them out.' : Game.candles ? `You lit ${Game.candles} of 27 candles. It's still a bit dark in here.` : 'The cake is still dark. Play to light all 27 candles.' }
-        : { icon: 'bubble', title: `Too bad, ${guest.name}!`, text: 'A bit sad, but totally fine. Plans changed? Just change your RSVP.' });
-    } catch { $('sendError').textContent = "That didn't send. Check your internet and try again."; }
+      me.rsvp = a; store.set(key, null);
+      if (guest === me) setOutfit(a.goingAs);
+      const done = a.coming === 'yes' ? `See you there, ${me.name}!` : `Too bad, ${me.name}!`;
+      if (!here()) meanwhile(me, `RSVP sent! ${done}`);
+      else if (Game.mode === 'pause') { $('menuNote').textContent = a.coming === 'yes' ? `${done} Now finish your run.` : `${done} You can still finish your run.`; show('menu', 'pause'); }
+      else home(a.coming === 'yes' ? { icon: 'cake', title: done, text: Game.candles === 27 ? 'All 27 candles lit. Now go practise blowing them out.' : Game.candles ? `You lit ${Game.candles} of 27 candles. It's still a bit dark in here.` : 'The cake is still dark. Play to light all 27 candles.' }
+        : { icon: 'bubble', title: done, text: 'A bit sad, but totally fine. Plans changed? Just change your RSVP.' });
+    } catch { $('sendError').textContent = "That didn't send. Check your internet and try again."; if (!here()) meanwhile(me, "Your RSVP didn't send! Try again."); }
     btn.disabled = false; btn.textContent = 'Send';
   });
 
@@ -568,8 +611,9 @@
   addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'Enter') && !$('title').hidden && document.activeElement === document.body) { e.preventDefault(); return play(); } const k = keyMap[e.code]; if (!k || Game.mode !== 'play' || (e.code === 'Space' && e.target.closest?.('button'))) return; e.preventDefault(); press(k, true); });
   addEventListener('keyup', e => { const k = keyMap[e.code]; if (k) press(k, false); });
   addEventListener('blur', () => { Game.keys = {}; });
+  for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => Sound.wake(), true);
   // leaving the page pauses the run
-  document.addEventListener('visibilitychange', () => { Game.paused = document.hidden; if (document.hidden) { pause(); Sound.hush(); } else if (Game.mode !== 'pause') Sound.music(); });
+  document.addEventListener('visibilitychange', () => { Game.paused = document.hidden; if (document.hidden) { pause(); Sound.hush(); } else { Sound.wake(); if (Game.mode !== 'pause') Sound.music(); } });
   // follow every finger, so a thumb can slide from left to right
   const pad = $('pad'), fingers = new Map();
   const update = () => {

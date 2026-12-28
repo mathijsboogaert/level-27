@@ -102,6 +102,10 @@ input:not([type=radio]), textarea { width: 100%; min-height: var(--tap); backgro
 .error { color: #ffb3a8; }
 .error:empty, #status:empty, #boardNote:empty, #reply:empty { display: none; }
 .page { overflow-y: auto; }
+/* there's more below: an arrow on the edge of the button */
+#sheet .row { position: relative; }
+.more + .page + .row::before, .more + .row::before { content: ''; position: absolute; left: 50%; top: calc(-8 * var(--px)); margin-left: calc(-10 * var(--px)); width: calc(21 * var(--px)); height: calc(11 * var(--px)); pointer-events: none;
+  --c: linear-gradient(#b3213a, #b3213a); background: var(--c) 50% calc(3 * var(--px)) / calc(9 * var(--px)) var(--px), var(--c) 50% calc(4 * var(--px)) / calc(7 * var(--px)) var(--px), var(--c) 50% calc(5 * var(--px)) / calc(5 * var(--px)) var(--px), var(--c) 50% calc(6 * var(--px)) / calc(3 * var(--px)) var(--px), var(--c) 50% calc(7 * var(--px)) / var(--px) var(--px), var(--paper); background-repeat: no-repeat; }
 #sheet .row { flex: none; padding-top: calc(4 * var(--px)); }
 dl { margin-bottom: calc(8 * var(--px)); }
 dt { color: #b3213a; } dd { margin: 0 0 calc(6 * var(--px)); }
@@ -281,3 +285,16 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 #outfit { margin-bottom: calc(2 * var(--px)); }
 .wide #booth { width: min(100%, calc(400 * var(--px))); }
 .wide #booth .cols { display: grid; grid-template-columns: calc(164 * var(--px)) 1fr; column-gap: calc(8 * var(--px)); }
+
+/* a phone on its side: the invite has to fit in very little height */
+@media (orientation: landscape) and (max-height: 370px) {
+  #scroll { padding-block: var(--px); }
+  .wide #scroll { width: min(100%, calc(372 * var(--px))); }
+  #sheet { padding-block: calc(5 * var(--px)); }
+  .ribbon { margin-bottom: calc(3 * var(--px)); }
+  #sheet .ribbon span { padding-block: calc(2 * var(--px)) calc(3 * var(--px)); }
+  #intro, #tip { margin-bottom: 0; }
+  .wide #facts { grid-template-columns: 3fr 2fr; }
+  #facts > div, #rules li { padding: calc(3 * var(--px)) 0 calc(2 * var(--px)); }
+  #sheet .row { padding-top: calc(2 * var(--px)); }
+}

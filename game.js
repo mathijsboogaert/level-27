@@ -809,6 +809,8 @@ const SONGS = {
 const Sound = {
   on: true, musicOn: true, tune: '', ac: null, timer: 0, bus: null,
   unlock() { try { this.ac ??= new AudioContext(); this.ac.resume(); } catch { this.on = this.musicOn = false; } },
+  // phones stop the sound when you switch apps, and only a tap may start it again
+  wake() { if (this.ac && this.ac.state !== 'running') this.ac.resume().catch(() => {}); },
   tone(f, at, len, vol = 0.05, type = 'square', to, out = this.ac?.destination) {
     if (!this.ac) return;
     const o = this.ac.createOscillator(), g = this.ac.createGain();
