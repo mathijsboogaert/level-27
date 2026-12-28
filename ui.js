@@ -11,7 +11,7 @@
 
   // ---- guest list: the Google Sheet, or this device while there is none ----
   const localBoard = () => {
-    try { return Object.keys(localStorage).filter(k => k.startsWith('party27:guest:')).map(k => JSON.parse(localStorage[k])).filter(g => g.time).map(({ name, time, points, goingAs, rsvp, drawing }) => ({ name, time, points, drawing, goingAs: !rsvp ? goingAs : rsvp.coming === 'yes' ? rsvp.goingAs : '' })); } catch { return []; }
+    try { return Object.keys(localStorage).filter(k => k.startsWith('party27:guest:')).map(k => JSON.parse(localStorage[k])).filter(g => g.time).map(({ name, time, points, goingAs, rsvp, look }) => ({ name, time, points, look, out: rsvp?.coming === 'no', goingAs: !rsvp ? goingAs : rsvp.coming === 'yes' ? rsvp.goingAs : '' })); } catch { return []; }
   };
   async function ask(body) {
     if (!PARTY.api) {
@@ -23,7 +23,7 @@
       if (body.action === 'names') return { ok: true, names: (PARTY.previewGuests || []).filter(n => starts(n, body.letter)) };
       if (body.action === 'board') return { ok: true, board: localBoard() };
       const { time, points } = body.run || {}, best = time ? { time: Math.min(saved.time || time, time), points: Math.max(saved.points || 0, points) } : {};
-      store.set('guest:' + key, { ...saved, name: body.name, ...best, ...(body.goingAs && { goingAs: body.goingAs }), ...(body.rsvp && { rsvp: body.rsvp }) });
+      store.set('guest:' + key, { ...saved, name: body.name, ...best, ...(body.look && { look: body.look }), ...(body.goingAs && { goingAs: body.goingAs }), ...(body.rsvp && { rsvp: body.rsvp }) });
       return { ok: true, board: localBoard() };
     }
     // text/plain keeps the browser from sending a preflight, which Apps Script can't answer
@@ -102,50 +102,35 @@
   function sendScore() {
     if (guest.solo) return Promise.resolve({ board: null });
     const key = scoreKey();
-    return sending[key] ??= deliver(guest, key, outfit.trim()).finally(() => { delete sending[key]; });
+    return sending[key] ??= deliver(guest, key, { goingAs: outfit.trim(), look: lookText() }).finally(() => { delete sending[key]; });
   }
-  async function deliver(me, key, goingAs) {
+  async function deliver(me, key, wearing) {
     const saved = () => store.get(key) || {};
     let refused = false;
     for (let run; (run = saved().runs?.[0]);) {
-      const r = await ask({ action: 'score', name: me.name, run, goingAs });
+      const r = await ask({ action: 'score', name: me.name, run, ...wearing });
       if (!r.ok && r.reason !== 'unlikely') throw new Error(r.reason);
-      store.set(key, { ...saved(), runs: saved().runs.slice(1), wear: !r.ok && !!goingAs });
+      store.set(key, { ...saved(), runs: saved().runs.slice(1), wear: !r.ok });
       if (!r.ok) { refused = true; me.time = r.time; me.points = r.points; store.set('ghost:' + plain(me.name), null); }
     }
-    const wear = saved().wear, r = await ask(wear ? { action: 'wear', name: me.name, goingAs } : { action: 'board', name: me.name });
+    const wear = saved().wear, r = await ask(wear ? { action: 'wear', name: me.name, ...wearing } : { action: 'board', name: me.name });
     if (!r.ok) throw new Error(r.reason);
     if (wear) store.set(key, { ...saved(), wear: false });
     return { ...r, refused };
   }
   // on the leaderboard people go by their costume, until they have one it's just their name
   const called = x => x.goingAs || x.name;
-  // hand-made drawings of costumes, see outfits/README.md. Resolves to a canvas without the empty edges, or null
-  const drawings = {};
-  const drawing = file => {
-    const name = String(file || '').trim().toLowerCase().replace(/\.png$/, '');
-    if (!/^[a-z0-9 _-]+$/.test(name)) return Promise.resolve(null);
-    return drawings[name] ??= new Promise(done => {
-      const img = new Image();
-      img.onerror = () => { delete drawings[name]; done(null); };
-      img.onload = () => {
-        const cv = makeCanvas(img.width, img.height), c = cv.getContext('2d'); c.drawImage(img, 0, 0);
-        const px = c.getImageData(0, 0, cv.width, cv.height).data, xs = [], ys = [];
-        for (let i = 3; i < px.length; i += 4) if (px[i]) { xs.push((i >> 2) % cv.width); ys.push(Math.floor((i >> 2) / cv.width)); }
-        const min = a => a.reduce((m, v) => Math.min(m, v), Infinity), max = a => a.reduce((m, v) => Math.max(m, v), 0);
-        const x = min(xs), y = min(ys), w = max(xs) - x + 1, h = max(ys) - y + 1;
-        if (!xs.length || w > 32 || h > 40) { console.warn(`outfits/${name}.png is ${w} x ${h} pixels, 32 x 40 is the most that fits`); return done(null); }
-        const cut = makeCanvas(w, h); cut.getContext('2d').drawImage(cv, -x, -y); done(cut);
-      };
-      img.src = `outfits/${encodeURIComponent(name)}.png`;
-    });
-  };
-  // fastest first: the top three and you, or everyone
+  // the character someone plays with, hat and all
+  function figure(x) {
+    const s = heroSprite(dressed(lookFrom(x.look), costumeOf(x.goingAs))), px = s.getContext('2d').getImageData(0, 0, 32, 40).data, top = px.findIndex((v, i) => i % 4 === 3 && v) / 128 | 0;
+    const cv = makeCanvas(20, 40 - top); cv.getContext('2d').drawImage(s, -6, -top); cv.className = 'figure'; return cv;
+  }
+  // the top five and you, or everyone. By time or by points: tap the clock or the star
   let everyone = false;
-  $('allScores').addEventListener('click', () => { everyone = true; board(); });
+  $('allScores').addEventListener('click', () => { everyone = true; showBoard(); });
   async function board() {
     if (!$('board').tBodies[0].rows.length) { $('board').hidden = true; $('boardNote').textContent = 'Counting the scores'; }
-    const mine = { name: guest.name, time: guest.time, points: guest.points, goingAs: guest.rsvp?.coming === 'no' ? '' : outfit.trim() };
+    const mine = { name: guest.name, time: guest.time, points: guest.points, out: guest.rsvp?.coming === 'no', goingAs: guest.rsvp?.coming === 'no' ? '' : outfit.trim(), look: lookText() };
     let rows;
     try {
       const sent = await sendScore();
@@ -154,25 +139,33 @@
       $('boardNote').textContent = sent.refused ? `The referee doesn't believe that score. Was it real? Ask ${PARTY.host}.` : ''; $('boardSmall').textContent = PARTY.api ? '' : 'Preview: this device only.';
     } catch { rows = []; $('boardNote').textContent = "Can't reach the leaderboard. Your score is safe here and gets sent next time."; }
     if (mine.time && !rows.some(x => plain(x.name) === plain(mine.name))) rows.push(mine);
-    rows.sort((a, b) => a.time - b.time);
     const at = rows.findIndex(x => plain(x.name) === plain(mine.name));
-    if (at >= 0) { rows[at] = { ...rows[at], goingAs: mine.goingAs || rows[at].goingAs }; guest.drawing = rows[at].drawing; showDrawing(); }
-    const shown = rows.map((x, i) => ({ ...x, place: i + 1 })).filter((x, i) => everyone || i < 3 || i === at);
+    if (at >= 0) rows[at] = { ...rows[at], out: mine.out, goingAs: mine.goingAs || rows[at].goingAs, look: store.get(lookKey()) ? mine.look : rows[at].look };
+    scores = rows; says = $('boardNote').textContent;
+    showBoard();
+  }
+  let scores = [], says = '', byPoints = false;
+  function showBoard() {
+    const rows = [...scores].sort((a, b) => byPoints ? b.points - a.points || a.time - b.time : a.time - b.time || b.points - a.points), at = rows.findIndex(x => plain(x.name) === plain(guest.name));
+    $('boardTitle').textContent = byPoints ? 'Most points' : 'Fastest';
+    $('byTime').setAttribute('aria-pressed', !byPoints); $('byPoints').setAttribute('aria-pressed', byPoints);
+    const shown = rows.map((x, i) => ({ ...x, place: i + 1 })).filter((x, i) => everyone || i < 5 || i === at);
     $('allScores').hidden = shown.length === rows.length;
     $('board').tBodies[0].replaceChildren(...shown.map(x => {
       const tr = document.createElement('tr'); tr.className = x.place === at + 1 ? 'me' : '';
-      const name = el('span'); name.className = 'called'; name.append(el('b', called(x))); if (x.goingAs) name.append(el('small', x.name));
-      const who = document.createElement('td'), points = document.createElement('td'), line = document.createElement('div'), place = ['first', 'second', 'third'][x.place - 1];
-      line.append(place ? icon(place) : el('span', String(x.place)), name); who.append(line);
-      drawing(x.drawing).then(d => { if (d) { const cv = makeCanvas(16, 16); cv.getContext('2d').drawImage(d, 8 - (d.width >> 1), Math.max(0, 16 - d.height)); cv.className = 'bust'; line.append(cv); } }); points.className = 'small'; points.textContent = x.points;
-      tr.append(who, el('td', clock(x.time)), points);
+      const name = el('span'); name.className = x.out ? 'called out' : 'called'; name.append(el('b', called(x))); if (x.goingAs) name.append(el('small', x.name));
+      if (x.out) name.append(Object.assign(el('span', ', not coming'), { className: 'hide' })); // the grey, for who can't see it
+      const who = document.createElement('td'), line = document.createElement('div'), place = ['first', 'second', 'third'][x.place - 1];
+      line.append(place ? icon(place) : el('span', String(x.place)), figure(x), name); who.append(line);
+      tr.append(who, el('td', clock(x.time)), Object.assign(el('td', x.points), { className: 'small' }));
       return tr;
     }));
-    if (at > 0) $('boardNote').textContent = `${(Math.ceil((rows[at].time - rows[at - 1].time) * 10) / 10 + 0.1).toFixed(1)} s faster and ${called(rows[at - 1])} is toast. ` + $('boardNote').textContent;
+    const next = rows[at - 1], ahead = next && (byPoints ? `${next.points - rows[at].points + 1} points more` : `${(Math.ceil((rows[at].time - next.time) * 10) / 10 + 0.1).toFixed(1)} s faster`);
+    $('boardNote').textContent = (next ? `${ahead} and ${called(next)} is toast. ` : '') + (says || (rows.length ? '' : 'Nobody has finished yet. Be the first!'));
     $('board').hidden = !rows.length;
-    if (!rows.length && !$('boardNote').textContent) $('boardNote').textContent = 'Nobody has finished yet. Be the first!';
     measure();
   }
+  for (const [id, points] of [['byTime', false], ['byPoints', true]]) $(id).addEventListener('click', () => { byPoints = points; showBoard(); });
   function finish() {
     const missed = 27 - Game.candles, secrets = Secrets.found.size, time = Math.round(Math.max(11, Game.ticks / 60 + missed * PENALTY - secrets * SECRET_SECONDS) * 10) / 10, before = guest.time, pointsBefore = guest.points;
     if (!before || time < before || !Fun.ghost) store.set('ghost:' + plain(guest.name), { path: Fun.rec, splits: Fun.splits }); // race this run next time
@@ -181,7 +174,7 @@
     guest.candles = Math.max(guest.candles || 0, Game.candles);
     const old = store.get(scoreKey()) || {}, better = !before || time < before || Game.points > (pointsBefore || 0);
     const run = { time, points: Game.points, ticks: Game.ticks, candles: [...Game.taken], secrets: [...Secrets.found], path: Fun.rec, ...(guest.host && { counts: !guest.solo }) };
-    store.set(scoreKey(), { ...old, candles: guest.candles, wear: !!outfit.trim(), runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
+    store.set(scoreKey(), { ...old, candles: guest.candles, wear: true, runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
     home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
       text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') + (fresh ? ' Your dressing room has something new.' : '') });
     fresh = false;
@@ -332,15 +325,23 @@
 
   // ---- dressing room: the sign above the door shows what they type ----
   let outfit = '';
-  const setOutfit = text => { outfit = text; Game.sign = text; };
+  const setOutfit = text => { outfit = text; Game.sign = text; if (guest) wearLook(); };
   let changing = false; // here from the home screen, not from the street
-  // what they play as: { who, hat, shirt }, only on this device. Their own drawing goes first, unless they picked the Birthday Boy over it
+  // what they play as: { who, hat, shirt }, only on this device. Their own character goes first, unless they picked the Birthday Boy over it
   const lookKey = () => 'look:' + plain(guest.name);
   // the secrets they found, in any run
   const setsKey = () => 'sets:' + plain(guest.name), unlocked = () => (store.get(setsKey()) || []).filter(id => SETS[id]);
   const has = (kind, id) => (kind === 'hat' ? HATS : SHIRTS).some((p, i) => p.id === id && (!i || p.free)) || unlocked().some(s => SETS[s][kind] === id);
   const mine = (kind, look) => look?.[kind] && has(kind, look[kind]) ? look[kind] : (kind === 'hat' ? HATS : SHIRTS)[0].id;
-  const lookOf = look => [look?.who || 'me', mine('hat', look), mine('shirt', look)].join(' ');
+  // no who: picked when theirs wasn't drawn yet, so it still comes as it was drawn
+  function dressed({ who, hat, shirt }, own) {
+    if (!own || who === 'boy') return `boy ${hat} ${shirt}`;
+    return `me:${own.id} ${who === 'me' ? `${hat} ${shirt}` : 'bald duck'}`;
+  }
+  const lookOf = (look, own = costumeOf(outfit)) => dressed({ who: look?.who, hat: mine('hat', look), shirt: mine('shirt', look) }, own);
+  // the same in three words, for the guest list: 'me cake rainbow'. 'any' is who picked before theirs was drawn
+  const lookText = () => { const look = store.get(lookKey()); return `${look?.who || 'any'} ${mine('hat', look)} ${mine('shirt', look)}`; };
+  const lookFrom = text => { const [who, hat, shirt] = /^\w+ \w+ \w+$/.test(text) ? text.split(' ') : ['any', 'bald', 'duck']; return { who, hat, shirt }; };
   const wearLook = () => { Game.costume = lookOf(store.get(lookKey())); };
   const picked = name => document.querySelector(`#boothForm input[name=${name}]:checked`)?.value;
   // small pictures to pick from: a hat without a head, a shirt without a body
@@ -351,8 +352,17 @@
   };
   // each set in its own column, what has no partner comes last
   const inRow = (list, kind) => { const sets = Object.values(SETS).map(s => list.find(p => p.id === s[kind])).filter(Boolean); return [list[0], ...sets, ...list.slice(1).filter(p => !sets.includes(p))]; };
-  $('hats').append(...inRow(HATS, 'hat').map(h => pick('hat', h, trimmed(20, 14, c => { if (!h.art) return paint(c, h.head || HEAD, 3, 0, ME); const rows = h.art[2], w = Math.max(...rows.map(r => r.length)); paint(c, rows, (20 - w) >> 1, (14 - rows.length) >> 1, { ...PAL, o: ME.o, ...h.colors }); }))));
-  $('shirts').append(...inRow(SHIRTS, 'shirt').map(t => pick('shirt', t, trimmed(20, 14, c => c.drawImage(heroSprite('boy bald ' + t.id), 6, 31, 20, 9, 0, 2, 20, 9)))));
+  const hatPicture = (h, own) => trimmed(20, 14, c => { if (!h.art) return paint(c, h.head || own?.head || HEAD, 3, 0, { ...ME, ...own?.colors }); const rows = h.art[2], w = Math.max(...rows.map(r => r.length)); paint(c, rows, (20 - w) >> 1, (14 - rows.length) >> 1, { ...PAL, o: ME.o, ...h.colors }); });
+  const shirtPicture = (id, who = 'boy') => trimmed(20, 14, c => c.drawImage(heroSprite(`${who} bald ${id}`), 6, 31, 20, 9, 0, 2, 20, 9));
+  $('hats').append(...inRow(HATS, 'hat').map(h => pick('hat', h, hatPicture(h))));
+  $('shirts').append(...inRow(SHIRTS, 'shirt').map(t => pick('shirt', t, shirtPicture(t.id))));
+  // the first of each row is how your player was drawn: Mathijs's bald head and duck shirt, or your own costume
+  function firstPicks(own) {
+    for (const [row, name, cv] of [['hats', own?.hat?.name || HATS[0].name, hatPicture(own?.hat || HATS[0], own)], ['shirts', own?.shirt?.name || SHIRTS[0].name, shirtPicture('duck', own && 'me:' + own.id)]]) {
+      const input = $(row).querySelector('input'), c = $(row).querySelector('canvas').getContext('2d');
+      input.setAttribute('aria-label', name); c.clearRect(0, 0, 20, 14); c.drawImage(cv, 0, 0);
+    }
+  }
   $('wardrobe').style.setProperty('--sets', Math.max(HATS.length, SHIRTS.length));
   // the big ones, standing on the same line
   function showBig(canvas, sprite, tint) {
@@ -363,21 +373,22 @@
   }
   const cut = look => { const cv = makeCanvas(26, 31); cv.getContext('2d').drawImage(heroSprite(look), -3, -9); return cv; };
   function dress() {
-    const who = picked('who'), hat = picked('hat'), shirt = picked('shirt'), soon = !Game.drawing;
-    $('hatName').textContent = HATS.find(h => h.id === hat).name; $('shirtName').textContent = SHIRTS.find(t => t.id === shirt).name;
-    showBig($('boyBig'), cut(`boy ${hat} ${shirt}`));
-    showBig($('meBig'), Game.drawing || cut('boy bald duck'), soon && '#7d5593');
+    const who = picked('who'), hat = picked('hat'), shirt = picked('shirt'), theirs = costumeOf($('outfit').value), soon = !theirs, own = who === 'me' && theirs, label = kind => document.querySelector(`[name=${kind}]:checked`).getAttribute('aria-label');
+    firstPicks(own);
+    $('hatName').textContent = label('hat'); $('shirtName').textContent = label('shirt');
+    showBig($('boyBig'), cut(own ? 'boy bald duck' : `boy ${hat} ${shirt}`));
+    showBig($('meBig'), cut(soon ? 'boy bald duck' : `me:${theirs.id} ${own ? `${hat} ${shirt}` : 'bald duck'}`), soon && '#7d5593');
     if (soon) { const c = $('meBig').getContext('2d'); c.fillStyle = '#ffffff'; ['.##.', '#..#', '...#', '..#.', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((p, x) => { if (p === '#') c.fillRect(31 + x * 4, 34 + y * 4, 4, 4); })); }
     $('meName').textContent = soon ? 'Coming Soon' : 'You';
-    $('wardrobe').hidden = who === 'me'; $('meNote').hidden = who !== 'me';
-    $('meNote').textContent = soon ? `Your own character is still being drawn. Until then you play as the Birthday Boy.` : "That's you! Made by hand, so no hats on this one.";
-    if (changing) Game.costume = lookOf({ who, hat, shirt });
+    $('wardrobe').hidden = who === 'me' && soon; $('meNote').hidden = !(who === 'me' && soon);
+    if (changing) Game.costume = lookOf({ who, hat, shirt }, theirs);
     measure();
   }
   function booth(fromHome) {
     changing = fromHome;
     const look = store.get(lookKey()) || {}, set = (name, value) => { document.querySelector(`#boothForm input[name=${name}][value=${value}]`).checked = true; };
-    set('who', look.who || (Game.drawing ? 'me' : 'boy')); set('hat', mine('hat', look)); set('shirt', mine('shirt', look));
+    const own = costumeOf(outfit), first = own && !look.who; // theirs is new: as it was drawn
+    set('who', look.who || (own ? 'me' : 'boy')); set('hat', first ? 'bald' : mine('hat', look)); set('shirt', first ? 'duck' : mine('shirt', look));
     // only what they unlocked shows
     document.querySelectorAll('#wardrobe input').forEach(i => { i.closest('label').hidden = !has(i.name, i.value); });
     // one thing is nothing to choose from
@@ -389,11 +400,11 @@
   }
   Game.onBooth = () => booth(false);
   $('boothForm').addEventListener('change', e => { if (e.target.type === 'radio') dress(); });
-  $('outfit').addEventListener('input', () => { if (!changing) setOutfit($('outfit').value); });
+  $('outfit').addEventListener('input', () => { if (!changing) setOutfit($('outfit').value); dress(); });
   $('boothForm').addEventListener('submit', e => {
     e.preventDefault();
-    // without a drawing there is nothing to choose yet, so theirs still goes first once it's there
-    store.set(lookKey(), { who: Game.drawing ? picked('who') : '', hat: picked('hat'), shirt: picked('shirt') }); wearLook();
+    // while theirs isn't drawn there is nothing to choose yet, so it still goes first once it's there
+    store.set(lookKey(), { who: costumeOf($('outfit').value) ? picked('who') : '', hat: picked('hat'), shirt: picked('shirt') });
     setOutfit($('outfit').value); if (changing) return wear();
     getDressed(); show(null, 'play'); toast('Suits you! To the party!', 'mask');
   });
@@ -409,8 +420,8 @@
       btn.disabled = false; btn.textContent = 'Wear it';
     } else if (!guest.solo) {
       store.set(draftKey(), { ...(store.get(draftKey()) || guest.rsvp), goingAs: name });
-      if (guest.time) store.set(scoreKey(), { ...store.get(scoreKey()), wear: true }); // no RSVP yet, but the leaderboard shows it
     }
+    if (guest.time && !guest.solo) store.set(scoreKey(), { ...store.get(scoreKey()), wear: true }); // the leaderboard shows what they wear, also without an RSVP
     home({ icon: 'shirt', title: `Suits you, ${guest.name}!`, text: sent ? '' : "Your new outfit didn't reach the guest list. Check your internet and wear it again." });
   }
 
@@ -437,7 +448,7 @@
     store.set('last', guest.name);
     Game.guestName = guest.name;
     setOutfit(store.get(draftKey())?.goingAs || guest.rsvp?.goingAs || guest.goingAs || '');
-    Game.candles = guest.candles; wearLook(); showDrawing();
+    Game.candles = guest.candles; wearLook();
     if (runs.length || here.wear) sendScore().catch(() => {});
     if (guest.time || guest.rsvp) home(welcome()); else if (afterName === 'play') play(); else if (guest.host) home(welcome()); else rsvp();
   }
@@ -543,10 +554,8 @@
     $('again').textContent = guest.time ? 'Play again' : 'Play';
     wearLook();
     Sound.unlock(); if (Game.mode !== 'party') Sound.music('birthday');
-    showDrawing(); show('home', 'party'); board();
+    show('home', 'party'); board();
   }
-  // on the dance floor your own drawing takes over from Mathijs
-  const showDrawing = () => { const me = guest; Game.drawing = null; drawing(me.drawing).then(d => { if (guest === me) Game.drawing = d; }); };
   $('goOutfit').addEventListener('click', () => booth(true));
   $('goRsvp').addEventListener('click', rsvp);
   $('homeRsvp').addEventListener('click', rsvp);

@@ -45,7 +45,7 @@ const SKIES = [ // the walk runs from late afternoon into the night
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Game = {
   // title, play, scroll (grabbed it), booth (in the dressing room), door, party, over
-  mode: 'title', costume: 'me bald duck', sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0, drawing: null,
+  mode: 'title', costume: 'boy bald duck', sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0,
   onCandle() {}, onDisco() {}, onSplit() {}, onScroll() {}, onMissed() {}, onNearBooth() {}, onBooth() {}, onDoor() {}, onFall() {}, onSnake() {}, onLadder() {}, onDuck() {}, onBridge() {}, onBoom() {}, onBoo() {}, onRent() {}, onSecret() {}, onLives() {}, onOver() {},
 };
 
@@ -581,12 +581,7 @@ function lights(from, to, y, scroll) {
     }
   }
 }
-// look: 'boy hat shirt', or 'me hat shirt' for the guest's own drawing. While there is none, that's the Birthday Boy too
 function person(look, frame, x, y, flip) {
-  if (Game.drawing && look.startsWith('me')) { // one drawing, so a hop does for a walk
-    const d = Game.drawing, up = ['walk1', 'walk3', 'wave2'].includes(frame) ? 1 : 0;
-    ctx.save(); ctx.translate(Math.round(x), Math.round(y) - d.height - up); if (flip) ctx.scale(-1, 1); ctx.drawImage(d, -(d.width >> 1), 0); ctx.restore(); return;
-  }
   const s = heroSprite(look, frame); // 32 x 40, x is the middle and y the feet
   ctx.save(); ctx.translate(Math.round(x) - 16, Math.round(y) - 40);
   if (flip) { ctx.translate(32, 0); ctx.scale(-1, 1); }

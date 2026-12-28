@@ -181,7 +181,11 @@ ul { list-style: none; padding: 0; }
 .stats div { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: calc(5 * var(--px)); padding: calc(5 * var(--px)) calc(4 * var(--px)); background: #38194a; box-shadow: inset 0 calc(-1 * var(--px)) #6b4a80; }
 #board th:first-child { width: 100%; }
 #board th { padding-bottom: calc(3 * var(--px)); vertical-align: bottom; }
-#board th .icon { display: block; margin-left: auto; }
+#board th .icon { display: block; margin: auto; }
+#board th button { min-width: var(--tap); min-height: var(--tap); padding: 0; margin: 0; }
+#board th button[aria-pressed=true] { background: #6a3b85; box-shadow: inset 0 0 0 var(--px) var(--yellow); }
+#board th { vertical-align: middle !important; }
+#board th + th + th { padding-left: calc(3 * var(--px)); }
 #board td { padding: calc(3 * var(--px)) 0; white-space: nowrap; }
 #board td + td, #board th + th { padding-left: calc(6 * var(--px)); }
 #board td:first-child { white-space: normal; padding-left: calc(2 * var(--px)); }
@@ -190,9 +194,11 @@ ul { list-style: none; padding: 0; }
 #board td > div > :first-child { width: calc(9 * var(--px)); text-align: center; flex: none; }
 #board tr + tr:not(.me) td { box-shadow: inset 0 var(--px) #38194a; }
 .called { flex: 1; min-width: 0; }
-.called b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-weight: inherit; }
+.called b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; overflow-wrap: anywhere; font-weight: inherit; }
+.called.out { opacity: .6; } /* can't come */
+.me .called.out { opacity: .75; }
 .called small { display: block; font: var(--small); text-transform: uppercase; opacity: .75; }
-.bust { flex: none; width: calc(16 * var(--px)); height: calc(16 * var(--px)); image-rendering: pixelated; }
+.figure { flex: none; width: calc(20 * var(--px)); image-rendering: pixelated; }
 #board .small { font: var(--small); padding-top: calc(4 * var(--px)); }
 #board .me .icon { --line: var(--ink); }
 /* the send button stays in view when the form is longer than the screen */

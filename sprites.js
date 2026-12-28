@@ -174,12 +174,13 @@ function toSprite(rows, w, h, pal) {
 }
 
 const heroCache = {};
-// look is 'who hat shirt', see person() in game.js for who
+// look is 'who hat shirt'. who is 'boy', or 'me:' and the id of a costume from costumes.js
 function heroSprite(look, pose = 'idle') {
   const key = look + ',' + pose;
   if (heroCache[key]) return heroCache[key];
-  const [, hatId, shirtId] = look.split(' '), hat = HATS.find(h => h.id === hatId) || HATS[0], shirt = SHIRTS.find(t => t.id === shirtId) || SHIRTS[0];
-  const pal = { ...ME, ...shirt.colors }, bright = { ...PAL, o: ME.o, s: ME.s, t: ME.t, ...shirt.colors };
+  const [who, hatId, shirtId] = look.split(' '), own = COSTUMES.find(c => 'me:' + c.id === who);
+  const hat = HATS.slice(1).find(h => h.id === hatId) || own?.hat || HATS[0], shirt = SHIRTS.slice(1).find(t => t.id === shirtId) || own?.shirt || SHIRTS[0];
+  const skin = { ...ME, ...own?.colors }, pal = { ...skin, ...shirt.colors }, bright = { ...PAL, o: ME.o, s: skin.s, t: ME.t, ...shirt.colors };
   const c = makeCanvas(32, 40), x = c.getContext('2d'), p = POSES[pose];
   const block = (color, a, b, w, h) => { x.fillStyle = pal[color]; x.fillRect(a, b, w, h); };
   // outline first, then the colour on top
@@ -209,7 +210,7 @@ function heroSprite(look, pose = 'idle') {
   } else if (shirt.torso) paint(x, shirt.torso, 11, 32 + p.body, bright); else paint(x, TORSO, 11, 32 + p.body, pal);
   if (!shirt.feet) p.arms.forEach(arm => limb(arm, 1, ['t', 's']));
   if (shirt.cane) { const [a, b] = p.arms[1].at(-1); block('t', a + 2, b, 2, 1); }
-  paint(x, hat.head || shirt.head || HEAD, 9 + hx, 18 + hy, ME);
+  paint(x, hat.head || own?.head || shirt.head || HEAD, 9 + hx, 18 + hy, skin);
   if (hat.art) { const [ox, oy, rows] = hat.art; paint(x, rows, 9 + hx + ox, 18 + hy + oy, { ...bright, ...hat.colors }); }
   return heroCache[key] = c;
 }
