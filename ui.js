@@ -7,7 +7,7 @@
   const stats = (id, list) => $(id).replaceChildren(...list.map(([name, value, what]) => { const d = document.createElement('div'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${what}: ${value}`); d.append(icon(name), el('span', String(value))); return d; }));
   const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s-]+/g, ' ').trim();
   const starts = (name, typed) => { const n = plain(name), t = plain(typed); return !!t && (n.startsWith(t) || n.split(' ').some(w => w.startsWith(t))); };
-  let guest = null; // { name, rsvp, reply, time, points, host }
+  let guest = null; // { name, rsvp, reply, time, points, host, solo }. solo = the host, without a row in the guest list
 
   // ---- guest list: the Google Sheet, or this device while there is none ----
   const localBoard = () => {
@@ -100,7 +100,7 @@
   // guest list knows the real best: a score that's deleted there stays deleted.
   const sending = {};
   function sendScore() {
-    if (guest.host) return Promise.resolve({ board: null });
+    if (guest.solo) return Promise.resolve({ board: null });
     const key = scoreKey();
     return sending[key] ??= deliver(guest, key, outfit.trim()).finally(() => { delete sending[key]; });
   }
@@ -180,7 +180,7 @@
     guest.points = Math.max(guest.points || 0, Game.points);
     guest.candles = Math.max(guest.candles || 0, Game.candles);
     const old = store.get(scoreKey()) || {}, better = !before || time < before || Game.points > (pointsBefore || 0);
-    const run = { time, points: Game.points, ticks: Game.ticks, candles: [...Game.taken], secrets: [...Secrets.found], path: Fun.rec };
+    const run = { time, points: Game.points, ticks: Game.ticks, candles: [...Game.taken], secrets: [...Secrets.found], path: Fun.rec, ...(guest.host && { counts: !guest.solo }) };
     store.set(scoreKey(), { ...old, candles: guest.candles, wear: !!outfit.trim(), runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
     home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
       text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') + (fresh ? ' Your dressing room has something new.' : '') });
@@ -405,7 +405,7 @@
       btn.disabled = true; btn.textContent = 'Saving';
       try { sent = (await ask({ action: 'save', name: guest.name, rsvp: a })).ok; if (sent) guest.rsvp = a; } catch { sent = false; }
       btn.disabled = false; btn.textContent = 'Wear it';
-    } else if (!guest.host) {
+    } else if (!guest.solo) {
       store.set(draftKey(), { ...(store.get(draftKey()) || guest.rsvp), goingAs: name });
       if (guest.time) store.set(scoreKey(), { ...store.get(scoreKey()), wear: true }); // no RSVP yet, but the leaderboard shows it
     }
@@ -427,7 +427,10 @@
   $('whoBack').addEventListener('click', () => show('title', 'title'));
   function enter(g) {
     everyone = false; $('board').tBodies[0].replaceChildren();
-    const here = store.get('score:' + plain(g.name)) || {}, runs = here.runs || [], times = [g.time, ...runs.map(r => r.time)].filter(Boolean);
+    const key = 'score:' + plain(g.name), here = store.get(key) || {};
+    // the host's test runs, from before they were on the guest list, don't count
+    if (g.host && !g.solo && here.runs) store.set(key, { ...here, runs: here.runs = here.runs.filter(r => r.counts) });
+    const runs = here.runs || [], times = [g.time, ...runs.map(r => r.time)].filter(Boolean);
     guest = { ...g, time: times.length ? Math.min(...times) : 0, points: Math.max(g.points || 0, ...runs.map(r => r.points)), candles: here.candles || 0 };
     store.set('last', guest.name);
     Game.guestName = guest.name;
@@ -470,13 +473,14 @@
     const name = $('name').value.trim(), btn = $('nameForm').querySelector('.go');
     if (!name) return;
     $('nameError').textContent = ''; closeNames();
-    if (plain(name) === plain(PARTY.host)) return enter({ name: PARTY.host, host: true });
+    const host = plain(name) === plain(PARTY.host); // always gets in, on the list or not
     btn.disabled = true; btn.textContent = 'Checking';
     try {
       const r = await ask({ action: 'enter', name });
-      if (r.ok) enter(r);
+      if (r.ok) enter(host ? { ...r, host } : r);
+      else if (host) enter({ name: PARTY.host, host, solo: r.reason === 'unknown' });
       else $('nameError').textContent = r.reason === 'unknown' ? `The bouncer can't find "${name}". Check the spelling, or ask ${PARTY.host}.` : 'The guest list has the hiccups. Try again in a minute.';
-    } catch { $('nameError').textContent = "Can't reach the bouncer. Check your internet and try again."; }
+    } catch { if (host) enter({ name: PARTY.host, host }); else $('nameError').textContent = "Can't reach the bouncer. Check your internet and try again."; }
     btn.disabled = false; btn.textContent = 'Enter';
   });
 
