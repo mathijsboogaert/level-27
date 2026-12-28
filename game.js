@@ -43,7 +43,7 @@ const SKIES = [ // the walk runs from late afternoon into the night
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Game = {
   // title, play, scroll (grabbed it), booth (in the dressing room), door, party, over
-  mode: 'title', costume: '', sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0, drawing: null,
+  mode: 'title', costume: 'me bald duck', sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0, drawing: null,
   onCandle() {}, onDisco() {}, onSplit() {}, onScroll() {}, onMissed() {}, onNearBooth() {}, onBooth() {}, onDoor() {}, onFall() {}, onSnake() {}, onLadder() {}, onDuck() {}, onBridge() {}, onBoom() {}, onBoo() {}, onRent() {}, onSecret() {}, onLives() {}, onOver() {},
 };
 
@@ -478,8 +478,8 @@ function loseLife() {
   return true;
 }
 // out of the dressing room, in costume
-function getDressed(costume) {
-  Game.costume = costume; Game.dressed = true; P.dir = 1;
+function getDressed() {
+  Game.dressed = true; P.dir = 1;
   Sound.play('win'); burst(BOOTH_X * T + 24, GROUND * T - 20, ['#ffd23f', '#ff6fa3', '#58d0e0', '#fff'], 24);
 }
 function hitBlock(i, j, kind) {
@@ -567,8 +567,13 @@ function lights(from, to, y, scroll) {
     }
   }
 }
-function person(costume, frame, x, y, flip) {
-  const s = heroSprite(costume, frame); // 32 x 40, x is the middle and y the feet
+// look: 'boy hat shirt', or 'me hat shirt' for the guest's own drawing. While there is none, that's the Birthday Boy too
+function person(look, frame, x, y, flip) {
+  if (Game.drawing && look.startsWith('me')) { // one drawing, so a hop does for a walk
+    const d = Game.drawing, up = ['walk1', 'walk3', 'wave2'].includes(frame) ? 1 : 0;
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y) - d.height - up); if (flip) ctx.scale(-1, 1); ctx.drawImage(d, -(d.width >> 1), 0); ctx.restore(); return;
+  }
+  const s = heroSprite(look, frame); // 32 x 40, x is the middle and y the feet
   ctx.save(); ctx.translate(Math.round(x) - 16, Math.round(y) - 40);
   if (flip) { ctx.translate(32, 0); ctx.scale(-1, 1); }
   ctx.drawImage(s, 0, 0); ctx.restore();
@@ -719,8 +724,7 @@ function drawParty(oy) {
   }
   const hop = n => reducedMotion ? 0 : Math.abs(Math.sin(t / 11 + n)) * 7, gap = Math.min(78, mid - 20);
   const moves = ['wave1', 'wave2', 'wave1', 'wave2', 'walk0', 'walk1', 'walk2', 'walk3'];
-  if (Game.drawing) { const d = Game.drawing; ctx.drawImage(d, Math.round(mid - gap - d.width / 2), Math.round(base - d.height - hop(0))); }
-  else person(Game.costume, reducedMotion ? 'wave1' : moves[(t >> 4) % 8], mid - gap, base - hop(0), t >> 7 & 1 && !reducedMotion);
+  person(Game.costume, reducedMotion ? 'wave1' : moves[(t >> 4) % 8], mid - gap, base - hop(0), t >> 7 & 1 && !reducedMotion);
   const sx = mid + gap - 4; // the guest's name on a sign, on the other side of the cake
   rect(ctx, '#24102f', sx - 1, base - 22, 4, 22); rect(ctx, '#c98a4b', sx, base - 22, 1, 22); rect(ctx, '#9a5a2c', sx + 1, base - 22, 1, 22);
   const label = Game.guestName ? signLines(Game.guestName, 40) : ['PARTY'], bw = Math.max(26, ...label.map(l => textWidth(l) + 8));

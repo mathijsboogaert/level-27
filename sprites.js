@@ -1,10 +1,10 @@
 // Pixel art as text: every letter is a colour, '.' is see-through.
 const PAL = { o:'#24102f', W:'#ffffff', K:'#33263d', R:'#e5344e', Y:'#ffd23f', O:'#f08a24', G:'#3fae5a', g:'#24793f',
   P:'#7a3fc0', V:'#a56be8', M:'#ff6fa3', S:'#c9d3dc', D:'#7f8b99', B:'#9a5a2c', b:'#c98a4b', C:'#58d0e0', w:'#fff0d0', d:'#e3c48f',
-  m:'#c93f7c', r:'#a81c3c', a:'#ff8a94', y:'#d98f1c', n:'#4a2560', e:'#d9cfe6', L:'#8fdc7c', k:'#54291b' };
+  m:'#c93f7c', r:'#a81c3c', a:'#ff8a94', y:'#d98f1c', n:'#4a2560', e:'#d9cfe6', L:'#8fdc7c', k:'#54291b', I:'#18521c', i:'#1fa127' };
 
 // ---- the player: Mathijs's own drawing, facing right ----
-const ME = { ...PAL, o: '#000000', s: '#fad7d7', t: '#484496', p: '#87530b', g: '#6e6765', h: '#e0d89f', Y: '#ffbb00', m: '#cc8a76' };
+const ME = { ...PAL, o: '#000000', s: '#fad7d7', t: '#484496', p: '#87530b', g: '#6e6765', h: '#e0d89f', Y: '#ffbb00', m: '#cc8a76', e: '#deb6b6' };
 const HEAD = ['....oooooo', '..oossssssoo', '.osssssssssso', 'osssssssssssso', 'osssssssssssso', 'ossggssssggsso', 'osgWoggggWogso', 'osgWogssgWogso',
   'ossggssssggsso', 'opsssppppssspo', 'oppppmpppppppo', '.oppppmmppppo', '..oppppppppo', '...oooooooo'];
 const TORSO = ['otttttttto', 'ottWWWttto', 'ottoWottto', 'ottYYYYtto', 'oottttttoo'];
@@ -32,42 +32,38 @@ const POSES = {
 };
 WALK.forEach((pose, i) => { POSES['walk' + i] = pose; });
 
-// ---- outfits ----
-// Guests type anything in the dressing room; if a word matches, the player wears it.
-// Anything else becomes the mystery box. The face and the duck always stay visible.
-// t and h recolour shirt and trousers. art hangs on the head: [x, y, rows], from its top left corner.
-const hood = (c, dome) => [...(dome || Array(4).fill(c.repeat(12))).map(r => `o${r}o`), ...Array(8).fill(`o${c}..........${c}o`), `oo${c}........${c}oo`];
-const HORIZON = Array(9).fill('oWWS..........SWWo');
-const COSTUMES = [
-  // cards go first, so a queen of hearts is a card and a chess queen gets a crown
-  { id: 'card', words: 'hearts harten spades schoppen clubs klaveren diamonds ruiten card cards kaart kaarten ace aas poker solitaire patience', col: { t: '#ffffff', h: '#e5344e' }, art: [0, -1, ['.oooooooooooo', ...hood('W', ['WWWRRWWRRWWW', 'WWWRRRRRRWWW', 'WWWWRRRRWWWW', 'WWWWWRRWWWWW'])]] },
-  { id: 'pirate', words: 'pirate piraat jack', col: { t: '#e5344e', h: '#33263d' }, art: [-2, -6, ['......oooooo', '....ooKKKKKKoo', '...oKKKKWWKKKKo', '..oKKKKKWWKKKKKo', '.oKKKKKKKKKKKKKKo', 'oKKKKKKKKKKKKKKKKo', 'oooooooooooooooooo', '..oRRRRRRRRRRRRo', '..oRWRRWRRWRRWRo', '..oRRRRRRRRRRRRo']] },
-  { id: 'wizard', words: 'wizard tovenaar gandalf merlin magician witch heks dumbledore', col: { t: '#7a3fc0', h: '#7a3fc0' }, art: [-2, -10, ['..........ooo', '........ooVVo', '.......oPPPoo', '......oPPPPo', '......oPPPPo', '.....oPPYPPPo', '.....oPYYYPPo', '....oPPPYPPPPo', '....oPPPPPPPPo', '...oPPPPPPPPPPo', '...oYYYYYYYYYYo', '..oPPPPPPPPPPPPo', 'ooPPPPPPPPPPPPPPoo', 'oooooooooooooooooo']] },
-  { id: 'astronaut', words: 'astronaut spaceman space cosmonaut buzz', col: { t: '#f08a24', h: '#ffffff' }, art: [-2, -2, ['.....oooooooo', '...ooWWWWWWWWoo', '..oWWWWWWWWWWWWo', '.oWWWSSSSSSSSWWWo', ...HORIZON, '.oWWWS......SWWWo', '..oWWSSSSSSSSWWo', '...oooooooooooo']] },
-  { id: 'knight', words: 'knight ridder', col: { t: '#7f8b99', h: '#7f8b99' }, art: [-2, -6, ['....ooooo', '..ooRRRRRoo', '.oRRRRRRRRRo', '.oRRRooooRRRo', '.oRRo.oSSoRRo', '.oRo.oSSSSSSoo', '..oSSSSSSSSSSSSo', '..oSSSSSSSSSSSSo', '..oSSSSSSSSSSSSo', '..oDDDDDDDDDDDDo', ...Array(8).fill('..oS..........So'), '..ooS........Soo']] },
-  { id: 'cat', words: 'cat kat poes garfield', col: { t: '#f08a24', h: '#f08a24' }, art: [0, -4, ['oo..........oo', 'oOoo......ooOo', 'oOMOo....oOMOo', 'oOMOOooooOOMOo', ...hood('O', ['OOOOOOOOOOOO', 'OOBOOBBOOBOO', 'OOBOOBBOOBOO', 'OOOOOOOOOOOO'])]] },
-  { id: 'vampire', words: 'vampire vampier dracula', col: { t: '#33263d', h: '#33263d' }, art: [-2, 0, ['.....oooooooo', '...oooooooooooo', '..oooooooooooooo', '..oooo.oooo.oooo', '..ooo...oo...ooo', '', '', '', '', '', '', 'oo..............oo', 'oRo............oRo', 'oRRo..........oRRo', '.oRRo........oRRo']] },
-  { id: 'robot', words: 'robot android cyborg', col: { t: '#7f8b99', h: '#7f8b99' }, art: [-2, -5, ['........RR', '........RR', '........oo', '..oooooooooooooo', '..oSSSSSSSSSSSSo', '..oSSSSSSSSSSSSo', '..oSCCSSSSSSRRSo', '..oSCCSSSSSSRRSo', '..oSSSSSSSSSSSSo', ...Array(8).fill('.ooS..........Soo'), '..oSS........SSo', '..oooooooooooooo']] },
-  { id: 'ghost', words: 'ghost spook geest boo', col: { t: '#ffffff', h: '#ffffff' }, art: [-2, -1, ['.....oooooooo', '...ooWWWWWWWWoo', '..oWWWWWWWWWWWWo', '.oWWWWWWWWWWWWWWo', '.oWWWWWWWWWWWWWWo', ...Array(9).fill('.oW............Wo'), '.oWWWWWWWWWWWWWWo', 'oWWWWWWWWWWWWWWWWo', 'oWWWWWoWoWWWWWWWWo', 'oWWWWWYYYYWWWWWSWo', 'oWSWWWSWWWSWWWSWWo', '.oooWWoooWWoooWoo']] },
-  { id: 'cactus', words: 'cactus plant', col: { t: '#3fae5a', h: '#24793f' }, art: [0, -4, ['.....oMMo', '....oMYYMo', '.....oMMo', '..oooooooooo', ...hood('G', ['GGgGGGGGGgGG', 'GWgGGWGGGgWG', 'GGgGGGGGGgGG', 'GGgWGGGWGgGG'])]] },
-  { id: 'banana', words: 'banana banaan', col: { t: '#ffd23f', h: '#ffd23f' }, art: [0, -7, ['......oBBo', '......oBBo', '.....oYYYo', '....oYYYYYo', '...oYYYOYYYo', '..oYYYYOYYYYo', '.oYYYYYOYYYYYo', ...hood('Y', ['YYYYYYOYYYYY', 'YYYYYYOYYYYY', 'YYYYYYYYYYYY', 'YYYYYYYYYYYY'])]] },
-  { id: 'disco', words: 'disco discobal discoball', col: { t: '#ff6fa3', h: '#33263d' }, art: [-1, -5, ['.......oo', '.......oo', '....oooooooo', '..ooSWMWSCSWoo', '.oWSCSWSWMSWSDo', 'oSWMWSCSWSWSDSWo', 'oCSWSWMWSCSWSDSo', 'oWSCSWSWMSWSCSDo', 'oSWMWSCSWSWSDSWo', ...Array(4).fill(['oWS..........SDo', 'oCW..........DSo']).flat(), 'ooWS........SDoo']] },
-  { id: 'royal', words: 'king queen koning koningin prince princess prins prinses royal', col: { t: '#7a3fc0', h: '#ffffff' }, art: [-2, -4, ['...o....oo....o', '..oYo..oYYo..oYo', '..oYYooYYYYooYYo', '..oYYYYYRRYYYYYo', '..oYCYYYRRYYYCYo', '..oYYYYYYYYYYYYo', '..oooooooooooooo']] },
-  // straight from the games cupboard, for the dress code
-  { id: 'joker', words: 'joker jester nar harlequin clown', col: { t: '#7a3fc0', h: '#e5344e' }, art: [-3, -6, ['.oYYo..........oYYo', '.oYYo...oooo...oYYo', '..ooo.ooRRPPoo.ooo', '..oRRoRRRRPPPPoPPo', '..oRRRRRRRPPPPPPPo', '...oRRRRRRPPPPPPo', '...oRRRRRRPPPPPPo', '...oYYYYYYYYYYYYo', '...oooooooooooooo']] },
-  { id: 'dice', words: 'dice die dobbelsteen dobbelstenen yahtzee', col: { t: '#ffffff', h: '#ffffff' }, art: [0, -1, ['.oooooooooooo', ...hood('W', ['WRRWWWWWWRRW', 'WRRWWRRWWRRW', 'WWWWWRRWWWWW', 'WRRWWWWWWRRW'])]] },
-  { id: 'rook', words: 'rook toren castle kasteel tower', col: { t: '#fff0d0', h: '#e3c48f' }, art: [0, -4, ['oooo.oooo.oooo', 'owwo.owwo.owwo', 'owwooowwooowwo', 'owwwwwwwwwwwwo', ...hood('w', ['dddddddddddd', 'wwwwwwwwwwww', 'wwwwwwwwwwww', 'wwwwwwwwwwww'])]] },
-  { id: 'pawn', words: 'pawn pawns pion pionnen chess schaak schaken schaakstuk ludo mens', col: { t: '#e5344e', h: '#e5344e' }, art: [0, -6, ['....oooooo', '...oRRRRRRo', '...oaaRRRRo', '...oaRRRRRo', '....oRRRRo', '..oooooooooo', ...hood('R', ['aRRRRRRRRRRr', 'aRRRRRRRRRRr', 'aRRRRRRRRRRr', 'aRRRRRRRRRRr'])]] },
-  { id: 'goose', words: 'goose gans ganzenbord duck eend', col: { t: '#ffffff', h: '#f08a24' }, art: [0, -1, ['...oooooooo', ...hood('W', ['WWWWWWWWWWWW', 'WWooWWWWooWW', 'WWooOOOOooWW', 'WWWOOOOOOWWW'])]] },
-  { id: 'tycoon', words: 'monopoly tycoon banker millionaire miljonair hat hoed', col: { t: '#33263d', h: '#7f8b99' }, art: [-1, -8, ['...oooooooooo', ...Array(5).fill('...oKKKKKKKKo'), '...oRRRRRRRRo', '...oRRRRRRRRo', 'oooooooooooooooo', 'oKKKKKKKKKKKKKKo', 'oooooooooooooooo']] },
-  { id: 'blocks', words: 'tetris tetromino block blocks blok blokken', col: { t: '#7a3fc0', h: '#7a3fc0' }, art: [0, -4, ['....oooooo', '....oVVVVo', '....oVPPPo', '....oVPPPo', ...hood('P', ['oooooooooooo', 'VVVoVVVVoVVV', 'VPPoVPPPoVPP', 'VPPoVPPPoVPP'])]] },
-  { id: 'domino', words: 'domino dominoes dominosteen', col: { t: '#33263d', h: '#33263d' }, art: [0, -1, ['.oooooooooooo', ...hood('K', ['KWWKKSKKKWWK', 'KWWKKSKKKWWK', 'KKKKKSKKKKKK', 'KWWKKSKKKWWK'])]] },
-  { id: 'letter', words: 'scrabble letter letters wordfeud', col: { t: '#e3c48f', h: '#c98a4b' }, art: [0, -1, ['.oooooooooooo', ...hood('w', ['wwwwwoowwwww', 'wwwwowwowwww', 'wwwwoooowwww', 'wwwwowwowwww'])]] },
-  { id: 'snake', words: 'snake snakes slang slangen', col: { t: '#3fae5a', h: '#24793f' }, art: [0, -1, ['...oooooooo', ...hood('G', ['GGGGGGGGGGGG', 'GWoGGGGGGWoG', 'GWoGGGGGGWoG', 'GGGGGRRGGGGG'])]] },
-  { id: 'chomper', words: 'chomper pacman pac monster', col: { t: '#7a3fc0', h: '#7a3fc0' }, art: [0, -3, ['.oo........oo', 'oVVo......oVVo', '.oVoooooooooVo', ...hood('V', ['VVVVWWWVVVVV', 'VVVVWooVVVVV', 'VVVVVVVVVVVV', 'WoWoWoWoWoWo'])]] },
-  { id: 'plumber', words: 'plumber loodgieter mario luigi', col: { t: '#e5344e', h: '#3a62b8' }, art: [-1, -3, ['....oooooooo', '..ooRRRRRRRRoo', '.oRRRRRRRRRRRRo', '.oRRRRRRRRRRRRRo', '.orrrrrrrrrrrrooooo', '.ooooooooooRRRRRRRo', '...........oooooooo']] },
-  { id: 'mystery', words: '', col: { t: '#c98a4b', h: '#9a5a2c' }, art: [-3, -5, ['oooooooooooooooooooo', 'obbbbbbbbbbbbbbbbbBo', 'obbbbbbbbWWWbbbbbbBo', 'obbbbbbbWbbbWbbbbbBo', 'obbbbbbbbbbbWbbbbbBo', 'obbbbbbbbbWWbbbbbbBo', 'obbbbbbbbbbbbbbbbbBo', 'obbbbbbbbbWbbbbbbbBo', 'obbbbbbbbbbbbbbbbbBo', ...Array(8).fill('obbb............bbBo'), 'oooo............oooo']] },
+// ---- the dressing room: a hat and a shirt for the Birthday Boy ----
+// The first of each is Mathijs as drawn. A hat hangs on the head: [x, y, rows], from its top left corner.
+// A shirt can replace the torso, recolour the sleeves (t), hands (s), trousers (h) and shoes (g), and add a skirt, a cane or its own head.
+const HATS = [
+  { id: 'bald', name: 'Bald' },
+  { id: 'party', name: 'Birthday hat', free: true, art: [3, -8, ['...oo', '..oWWo', '..oWWo', '..oMMo', '.oMMMMo', '.oCCMMo', 'oMMCCMMo', 'oMMMMCCo', 'oYYYYYYo', 'oooooooo']] },
+  { id: 'cake', name: 'Cake', art: [1, -9, ['.....oo', '....oYYo', '....oOOo', '....oCWo', '.ooooWCoooo', 'okkkkkkkkkko', 'okBkkBBkkBko', 'oBBBBBBBBBBo', 'owwwwwwwwwwo', 'oBBBBBBBBBBo', '.oooooooooo']] },
+  { id: 'duck', name: 'Duck', art: [1, -8, ['.....oooo', '....oYYYYo', '....oYYoYooo', '....oYYYYOOOo', '.oo.oYYYYooo', 'oYYooYYYYo', 'oYYYYYYYYYo', 'oYyyYYYYYYo', '.oyyyyyyyo', '..ooooooo']] },
+  { id: 'crown', name: 'Crown', art: [1, -4, ['.o...oo...o', 'oYo.oYYo.oYo', 'oYYoYYYYoYYo', 'oYRYYCCYYRYo', 'oyyyyyyyyyyo', '.oooooooooo']] },
+  { id: 'top', name: 'Top hat', colors: { T: '#1f1b1b', L: '#575050', l: '#6e6765' }, art: [0, -7, ['...oooooooo', '..oLTTTTTTTo', '..oLTTTTTTTo', '..oLTTTTTTTo', '..ollllllllo', '.oooooooooooo', 'oLTTTTTTTTTTTo', '.oooooooooooo']] },
+  // drawn by Mathijs
+  { id: 'ogre', name: 'Shrek ears', art: [-2, -1, ['.oo............oo', 'oIIo..........oIIo', 'oIiio........oiiIo', '.oooio......oiooo', '....o........o']] },
 ];
+const SHIRTS = [
+  { id: 'duck', name: 'Duck shirt' },
+  { id: 'duckling', name: 'Duck suit', colors: { t: '#ffd23f', s: '#d98f1c', h: '#f08a24', g: '#f08a24' }, torso: ['oYYYYYYYYo', 'oYYwwwwYYo', 'oYYwwwwYYo', 'oYYwwwwYYo', 'ooYYwwYYoo'] },
+  { id: 'rainbow', name: 'Rainbow shirt', colors: { t: '#a56be8' }, torso: ['oRRRRRRRRo', 'oOOOOOOOOo', 'oYYYYYYYYo', 'oGGGGGGGGo', 'ooCCCCCCoo'] },
+  // drawn by Mathijs
+  { id: 'ogre', name: 'Shrek suit', colors: { t: '#faf2d7', s: '#1fa127', h: '#422e13', g: '#87530b' }, torso: ['otggttggto', 'otggttggto', 'otggttggto', 'otttttttto', 'oottttttoo'] },
+  { id: 'dress', name: 'Red dress', colors: { t: '#e5344e' }, torso: ['oRssssssRo', 'oRRRRRRRRo', 'oRRRRRRRRo', 'oorrrrrroo', 'oRRRRRRRRo'], skirt: ['.oRRRRRRRRRRo', 'oRRaRRRRRRaRRo', 'oooooooooooooo'] },
+  // drawn by Mathijs, with a monocle, a moustache and a cane in the front hand
+  { id: 'banker', name: 'Banker suit', colors: { t: '#1f1b1b', h: '#575050' }, cane: true, torso: ['otttWWttto', 'ottttWttto', 'otttttttto', 'otttttttto', 'oohhhhhhoo'],
+    head: ['....oooooo', '..oossssssoo', '.osssssssssso', 'osssssssssssso', 'osssssssssssso', 'ossssssssggsso', 'ossWosssgWogso', 'ossWosssgWogso', 'oeseeeeeeggseo', 'opeWeWWWWeWepo', 'opppWWWWWWpppo', '.oppppmmppppo', '..oppppppppo', '...oooooooo'] },
+];
+// Bald, the duck shirt and what's marked free are always there. Every secret unlocks a hat and a suit: change the pairs here.
+const SETS = {
+  duck: { hat: 'duck', shirt: 'duckling' },
+  rook: { hat: 'crown', shirt: 'dress' },
+  bomb: { hat: 'ogre', shirt: 'ogre' },
+  ghost: { hat: 'cake', shirt: 'rainbow' },
+  rent: { hat: 'top', shirt: 'banker' },
+};
 
 // ---- the mobs: fruit with legs and a bad mood ----
 // 12 rows of fruit, a face on top, then two steps of the walk
@@ -173,10 +169,12 @@ function toSprite(rows, w, h, pal) {
 }
 
 const heroCache = {};
-function heroSprite(costumeId, pose = 'idle') {
-  const key = costumeId + ',' + pose;
+// look is 'who hat shirt', see person() in game.js for who
+function heroSprite(look, pose = 'idle') {
+  const key = look + ',' + pose;
   if (heroCache[key]) return heroCache[key];
-  const costume = COSTUMES.find(c => c.id === costumeId), pal = { ...ME, ...costume?.col };
+  const [, hatId, shirtId] = look.split(' '), hat = HATS.find(h => h.id === hatId) || HATS[0], shirt = SHIRTS.find(t => t.id === shirtId) || SHIRTS[0];
+  const pal = { ...ME, ...shirt.colors }, bright = { ...PAL, o: ME.o, s: ME.s, t: ME.t, ...shirt.colors };
   const c = makeCanvas(32, 40), x = c.getContext('2d'), p = POSES[pose];
   const block = (color, a, b, w, h) => { x.fillStyle = pal[color]; x.fillRect(a, b, w, h); };
   // outline first, then the colour on top
@@ -195,18 +193,14 @@ function heroSprite(costumeId, pose = 'idle') {
     block('o', a - 1, b, w + 2, h); block('o', a, b - 1, w, h + 2); block('g', a, b, w, h);
     if (h === 1) block('h', a, b - 1, 2, 1);
   });
+  if (shirt.skirt) { paint(x, shirt.skirt, 9, 36 + p.body, bright); p.shoes.forEach(([a, b, w, h]) => block('g', a, b, w, h)); }
   const [hx, hy] = p.head;
-  paint(x, TORSO, 11, 32 + p.body, pal);
+  if (shirt.torso) paint(x, shirt.torso, 11, 32 + p.body, bright); else paint(x, TORSO, 11, 32 + p.body, pal);
   p.arms.forEach(arm => limb(arm, 1, ['t', 's']));
-  paint(x, HEAD, 9 + hx, 18 + hy, pal);
-  if (costume) { const [ox, oy, rows] = costume.art; paint(x, rows, 9 + hx + ox, 18 + hy + oy, { ...PAL }); }
+  if (shirt.cane) { const [a, b] = p.arms[1].at(-1); block('t', a + 2, b, 2, 1); }
+  paint(x, shirt.head || HEAD, 9 + hx, 18 + hy, ME);
+  if (hat.art) { const [ox, oy, rows] = hat.art; paint(x, rows, 9 + hx + ox, 18 + hy + oy, { ...bright, ...hat.colors }); }
   return heroCache[key] = c;
-}
-
-function costumeFor(text) {
-  const words = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
-  if (!words.length) return '';
-  return COSTUMES.find(c => c.words.split(' ').some(w => w && words.includes(w)))?.id || 'mystery';
 }
 
 // Small bitmap lettering for signs inside the world.

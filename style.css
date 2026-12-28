@@ -251,3 +251,26 @@ kbd.fly { background: var(--yellow); color: var(--ink); box-shadow: inset 0 var(
 /* holding a button is never selecting text. Fields to type in still work */
 html { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea { user-select: text; -webkit-user-select: text; }
+
+/* dressing room: two big players, then what's in the wardrobe */
+#booth fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#players { display: grid; grid-template-columns: 1fr 1fr; gap: calc(4 * var(--px)); margin-bottom: calc(5 * var(--px)) !important; }
+#players label, .picks label { position: relative; margin: 0; cursor: pointer; }
+#players span, .picks span { display: grid; justify-items: center; align-items: center; background: #38194a; box-shadow: inset 0 calc(-1 * var(--px)) #6b4a80; }
+#players span { padding: calc(4 * var(--px)) 0 calc(5 * var(--px)); gap: calc(4 * var(--px)); }
+#players canvas { width: calc(78 * var(--px)); height: calc(93 * var(--px)); }
+#players b { font: var(--small); text-transform: uppercase; }
+#booth canvas { image-rendering: pixelated; }
+.picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(2 * var(--px)); margin-bottom: calc(4 * var(--px)); }
+#booth [hidden] { display: none; }
+#setsNote { margin: 0 0 calc(3 * var(--px)); color: #b9a6c6; }
+.picks span { min-height: var(--tap); }
+#booth input:checked + span { background: #6a3b85; box-shadow: inset 0 0 0 var(--px) var(--yellow); }
+#booth input:checked + span b { color: var(--yellow); }
+#booth input:focus-visible + span { outline: var(--px) solid #58d0e0; outline-offset: var(--px); }
+#booth legend span { color: var(--yellow); }
+#booth .row { position: sticky; bottom: calc(-12 * var(--px)); background: var(--ink); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); margin-bottom: calc(-12 * var(--px)); }
+#outfit { margin-bottom: calc(2 * var(--px)); }
+.wide #booth { width: min(100%, calc(340 * var(--px))); }
+.wide #booth .cols { display: grid; grid-template-columns: calc(164 * var(--px)) 1fr; column-gap: calc(8 * var(--px)); }

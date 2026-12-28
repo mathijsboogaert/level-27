@@ -1,6 +1,6 @@
 # Costume drawings
 
-One PNG per costume. The guest who wears it sees it dance on the home screen, and everyone sees its head on the leaderboard.
+One PNG per costume. It replaces "Coming Soon" in that guest's dressing room, so they can play as it. It dances on their home screen, and everyone sees its head on the leaderboard.
 
 1. Draw it standing, facing right, on a transparent background, at 1x (one pixel is one pixel in the game).
    At most 32 wide and 40 high. 16 to 20 wide and about 28 high matches the game's own character.

@@ -11,7 +11,7 @@
 
   // ---- guest list: the Google Sheet, or this device while there is none ----
   const localBoard = () => {
-    try { return Object.keys(localStorage).filter(k => k.startsWith('party27:guest:')).map(k => JSON.parse(localStorage[k])).filter(g => g.time).map(({ name, time, points, goingAs, rsvp }) => ({ name, time, points, goingAs: !rsvp ? goingAs : rsvp.coming === 'yes' ? rsvp.goingAs : '' })); } catch { return []; }
+    try { return Object.keys(localStorage).filter(k => k.startsWith('party27:guest:')).map(k => JSON.parse(localStorage[k])).filter(g => g.time).map(({ name, time, points, goingAs, rsvp, drawing }) => ({ name, time, points, drawing, goingAs: !rsvp ? goingAs : rsvp.coming === 'yes' ? rsvp.goingAs : '' })); } catch { return []; }
   };
   async function ask(body) {
     if (!PARTY.api) {
@@ -72,7 +72,7 @@
     Game.hasScroll ||= !!(guest.time || guest.rsvp); // been here before: they know the invite
     Fun.ghost = store.get('ghost:' + plain(guest.name));
     reset();
-    if (outfit.trim()) { Game.costume = costumeFor(outfit); Game.dressed = true; }
+    if (outfit.trim() || store.get(lookKey())) Game.dressed = true; // been in the dressing room
     count(); lives(); show(null, 'play');
     toast(guest.time ? `Time to beat: ${clock(guest.time)}` : Game.hasScroll ? '27 candles. Get them all!' : `Hi ${guest.name}! Go find your invite!`, guest.time ? 'stopwatch' : Game.hasScroll ? 'candle' : 'scroll');
     setTimeout(rival, 1200);
@@ -183,7 +183,8 @@
     const run = { time, points: Game.points, ticks: Game.ticks, candles: [...Game.taken], secrets: [...Secrets.found], path: Fun.rec };
     store.set(scoreKey(), { ...old, candles: guest.candles, wear: !!outfit.trim(), runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
     home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points'], ['egg', `${secrets}/${SECRETS}`, 'Secrets']],
-      text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') });
+      text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') + (fresh ? ' Your dressing room has something new.' : '') });
+    fresh = false;
   }
   setInterval(() => { if (Game.mode === 'play') { $('clock').textContent = clock(Game.ticks / 60).slice(0, -2); $('points').textContent = Game.points; } }, 100);
 
@@ -208,11 +209,11 @@
   // ---- during play ----
   const count = () => { $('count').textContent = `${Game.candles}/27`; $('count').setAttribute('aria-label', `${Game.candles} of 27 candles`); };
   let toastTimer;
-  function toast(text, name) {
+  function toast(text, name, ms = 2600) {
     $('toast').replaceChildren(...(name ? [icon(name)] : []), el('span', text)); $('toast').classList.add('show');
     // the box hugs the longest line, also when the text wraps
     const span = $('toast').lastChild, r = document.createRange(); r.selectNodeContents(span); span.style.width = Math.ceil(r.getBoundingClientRect().width / Game.px) * Game.px + 'px';
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
   }
   Game.onCandle = () => { count(); if (Game.candles === 27) toast('All 27! Now run to the party!', 'cake'); };
   function lives() {
@@ -238,7 +239,14 @@
   Game.onBridge = () => toast('Click! A secret bridge!', 'crown');
   Game.onBoom = () => toast('Boom! What was under there?', 'bomb');
   Game.onBoo = () => toast('Boo! Only disco can stop it!', 'ghost');
-  Game.onSecret = (id, n) => toast(`${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!' }[id]} Secret ${n} of ${SECRETS}!`, 'egg');
+  // the first time a secret is found, its hat and suit go into the dressing room
+  let fresh = false;
+  Game.onSecret = (id, n) => {
+    const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!' }[id]} `, sets = unlocked();
+    if (sets.includes(id)) return toast(`${found}Secret ${n} of ${SECRETS}!`, 'egg');
+    store.set(setsKey(), [...sets, id]); fresh = true;
+    toast(`${found}Unlocked: ${[HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ')}!`, 'shirt', 4500);
+  };
   Game.onLadder = () => toast('Up you go!');
   Game.onSnake = () => toast('Sssorry! Down you go!', 'snake');
   Game.onMissed = () => toast('You missed your invite! Jump!', 'scroll');
@@ -323,16 +331,66 @@
   let outfit = '';
   const setOutfit = text => { outfit = text; Game.sign = text; };
   let changing = false; // here from the home screen, not from the street
+  // what they play as: { who, hat, shirt }, only on this device. Their own drawing goes first, unless they picked the Birthday Boy over it
+  const lookKey = () => 'look:' + plain(guest.name);
+  // the secrets they found, in any run
+  const setsKey = () => 'sets:' + plain(guest.name), unlocked = () => (store.get(setsKey()) || []).filter(id => SETS[id]);
+  const has = (kind, id) => (kind === 'hat' ? HATS : SHIRTS).some((p, i) => p.id === id && (!i || p.free)) || unlocked().some(s => SETS[s][kind] === id);
+  const mine = (kind, look) => look?.[kind] && has(kind, look[kind]) ? look[kind] : (kind === 'hat' ? HATS : SHIRTS)[0].id;
+  const lookOf = look => [look?.who || 'me', mine('hat', look), mine('shirt', look)].join(' ');
+  const wearLook = () => { Game.costume = lookOf(store.get(lookKey())); };
+  const picked = name => document.querySelector(`#boothForm input[name=${name}]:checked`)?.value;
+  // small pictures to pick from: a hat without a head, a shirt without a body
+  const trimmed = (w, h, draw) => { const cv = makeCanvas(w, h); draw(cv.getContext('2d')); return cv; };
+  const pick = (kind, { id, name }, cv) => {
+    const label = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'radio', name: kind, value: id }), box = el('span');
+    input.setAttribute('aria-label', name); cv.style.width = `calc(${cv.width} * var(--px))`; box.append(cv); label.append(input, box); return label;
+  };
+  $('hats').append(...HATS.map(h => pick('hat', h, trimmed(20, 14, c => { if (!h.art) return paint(c, HEAD, 3, 0, ME); const rows = h.art[2], w = Math.max(...rows.map(r => r.length)); paint(c, rows, (20 - w) >> 1, (14 - rows.length) >> 1, { ...PAL, o: ME.o, ...h.colors }); }))));
+  $('shirts').append(...SHIRTS.map(t => pick('shirt', t, trimmed(20, 14, c => c.drawImage(heroSprite('boy bald ' + t.id), 6, 31, 20, 8, 0, 3, 20, 8)))));
+  // the big ones, standing on the same line
+  function showBig(canvas, sprite, tint) {
+    // the same picture, every pixel 3 x 3: the only place where pixels get bigger, on Mathijs's request
+    const c = canvas.getContext('2d'), k = Math.max(1, Math.min(3, Math.floor(canvas.width / sprite.width), Math.floor(canvas.height / sprite.height))), w = sprite.width * k, h = sprite.height * k;
+    c.clearRect(0, 0, canvas.width, canvas.height); c.imageSmoothingEnabled = false; c.drawImage(sprite, (canvas.width - w) >> 1, canvas.height - h, w, h);
+    if (tint) { c.globalCompositeOperation = 'source-in'; c.fillStyle = tint; c.fillRect(0, 0, canvas.width, canvas.height); c.globalCompositeOperation = 'source-over'; }
+  }
+  const cut = look => { const cv = makeCanvas(26, 31); cv.getContext('2d').drawImage(heroSprite(look), -3, -9); return cv; };
+  function dress() {
+    const who = picked('who'), hat = picked('hat'), shirt = picked('shirt'), soon = !Game.drawing;
+    $('hatName').textContent = HATS.find(h => h.id === hat).name; $('shirtName').textContent = SHIRTS.find(t => t.id === shirt).name;
+    showBig($('boyBig'), cut(`boy ${hat} ${shirt}`));
+    showBig($('meBig'), Game.drawing || cut('boy bald duck'), soon && '#7d5593');
+    if (soon) { const c = $('meBig').getContext('2d'); c.fillStyle = '#ffffff'; ['.##.', '#..#', '...#', '..#.', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((p, x) => { if (p === '#') c.fillRect(31 + x * 4, 34 + y * 4, 4, 4); })); }
+    $('meName').textContent = soon ? 'Coming Soon' : 'You';
+    $('wardrobe').hidden = who === 'me'; $('meNote').hidden = who !== 'me';
+    $('meNote').textContent = soon ? `Your own character is still being drawn. Until then you play as the Birthday Boy.` : "That's you! Made by hand, so no hats on this one.";
+    if (changing) Game.costume = lookOf({ who, hat, shirt });
+    measure();
+  }
   function booth(fromHome) {
     changing = fromHome;
-    $('later').textContent = fromHome ? 'Back' : 'No clue'; $('later').dataset.icon = fromHome ? 'left' : 'question';
-    $('outfit').value = outfit; show('booth', fromHome ? 'party' : 'booth'); if (matchMedia('(hover: hover)').matches) $('outfit').focus();
+    const look = store.get(lookKey()) || {}, set = (name, value) => { document.querySelector(`#boothForm input[name=${name}][value=${value}]`).checked = true; };
+    set('who', look.who || (Game.drawing ? 'me' : 'boy')); set('hat', mine('hat', look)); set('shirt', mine('shirt', look));
+    // only what they unlocked shows
+    document.querySelectorAll('#wardrobe input').forEach(i => { i.closest('label').hidden = !has(i.name, i.value); });
+    // one thing is nothing to choose from
+    document.querySelectorAll('#wardrobe fieldset').forEach(f => { f.hidden = f.querySelectorAll('label:not([hidden])').length < 2; });
+    const n = unlocked().length, all = Object.keys(SETS).length; $('setsNote').textContent = n < all ? `Find secrets to get more: ${n}/${all}` : `All ${all} secrets found!`;
+    $('later').hidden = !fromHome;
+    $('outfit').value = outfit; dress(); show('booth', fromHome ? 'party' : 'booth');
   }
   Game.onBooth = () => booth(false);
-  $('outfit').addEventListener('input', () => { if (changing) Game.costume = costumeFor($('outfit').value); else setOutfit($('outfit').value); });
-  const leaveBooth = () => { getDressed(costumeFor(outfit)); show(null, 'play'); toast(outfit.trim() ? 'Suits you! To the party!' : 'Mystery outfit. Bold!', 'mask'); };
-  $('boothForm').addEventListener('submit', e => { e.preventDefault(); if (!$('outfit').value.trim()) return $('outfit').focus(); setOutfit($('outfit').value); if (changing) wear(); else leaveBooth(); });
-  $('later').addEventListener('click', () => { if (changing) return home(); setOutfit(''); leaveBooth(); });
+  $('boothForm').addEventListener('change', e => { if (e.target.type === 'radio') dress(); });
+  $('outfit').addEventListener('input', () => { if (!changing) setOutfit($('outfit').value); });
+  $('boothForm').addEventListener('submit', e => {
+    e.preventDefault();
+    // without a drawing there is nothing to choose yet, so theirs still goes first once it's there
+    store.set(lookKey(), { who: Game.drawing ? picked('who') : '', hat: picked('hat'), shirt: picked('shirt') }); wearLook();
+    setOutfit($('outfit').value); if (changing) return wear();
+    getDressed(); show(null, 'play'); toast('Suits you! To the party!', 'mask');
+  });
+  $('later').addEventListener('click', () => home());
   // a new outfit also goes into an answer that's already on the guest list
   async function wear() {
     const btn = $('boothForm').querySelector('.go'), name = outfit.trim();
@@ -369,7 +427,7 @@
     store.set('last', guest.name);
     Game.guestName = guest.name;
     setOutfit(store.get(draftKey())?.goingAs || guest.rsvp?.goingAs || guest.goingAs || '');
-    Game.candles = guest.candles;
+    Game.candles = guest.candles; wearLook(); showDrawing();
     if (runs.length || here.wear) sendScore().catch(() => {});
     if (guest.time || guest.rsvp) home(welcome()); else if (afterName === 'play') play(); else if (guest.host) home(welcome()); else rsvp();
   }
@@ -470,7 +528,7 @@
     const answered = guest.host || !!guest.rsvp;
     $('goRsvp').hidden = !guest.rsvp; $('switch').hidden = !!top.stats; $('homeRsvp').hidden = answered; $('again').classList.toggle('go', answered);
     $('again').textContent = guest.time ? 'Play again' : 'Play';
-    Game.costume = costumeFor(outfit);
+    wearLook();
     Sound.unlock(); if (Game.mode !== 'party') Sound.music('birthday');
     showDrawing(); show('home', 'party'); board();
   }

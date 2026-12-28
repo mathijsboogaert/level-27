@@ -77,11 +77,25 @@
 </section>
 
 <section id="booth" class="panel low" hidden>
-  <h2 tabindex="-1" class="head"><i data-pic="shirt"></i><span>Who or what are you going as?</span></h2>
+  <h2 tabindex="-1" class="head"><i data-pic="shirt"></i><span>Dressing room</span></h2>
   <form id="boothForm">
-    <label for="outfit">Something from a classic video or board game</label>
-    <input id="outfit" autocomplete="off" maxlength="60" placeholder="Chess queen? Dice?">
-    <div class="row"><button id="later" type="button" data-icon="question">No clue</button><button class="go" data-icon="tee">Wear it</button></div>
+    <div class="cols">
+      <fieldset id="players"><legend class="hide">Your player</legend>
+        <label class="player"><input type="radio" name="who" value="boy"><span><canvas id="boyBig" width="78" height="93"></canvas><b>Birthday Boy</b></span></label>
+        <label class="player"><input type="radio" name="who" value="me"><span><canvas id="meBig" width="78" height="93"></canvas><b id="meName">Coming Soon</b></span></label>
+      </fieldset>
+      <div>
+        <div id="wardrobe">
+          <fieldset><legend>Hat: <span id="hatName"></span></legend><div id="hats" class="picks"></div></fieldset>
+          <fieldset><legend>Suit: <span id="shirtName"></span></legend><div id="shirts" class="picks"></div></fieldset>
+          <p id="setsNote"></p>
+        </div>
+        <p id="meNote" hidden></p>
+        <label for="outfit">Your party costume?</label>
+        <input id="outfit" autocomplete="off" maxlength="60" placeholder="No clue yet">
+      </div>
+    </div>
+    <div class="row"><button id="later" type="button" data-icon="left">Back</button><button class="go" data-icon="tee">Wear it</button></div>
   </form>
 </section>
 
