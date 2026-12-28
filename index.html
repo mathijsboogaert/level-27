@@ -18,17 +18,19 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <meta property="og:image" content="https://mathijsboogaert.github.io/mathijs-turns-27/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<link rel="stylesheet" href="emojis.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-mode="title">
 <main id="app">
   <div id="stage"><canvas id="screen" role="img" aria-label="Pixel art platform game: run through the city at sunset and find the party invite"></canvas>
     <div id="hud" hidden>
-      <div class="tags"><span id="count" class="box tag" data-icon="barCandle"></span><span id="clock" class="box tag" aria-label="Time" data-icon="barClock"></span><div id="lives" role="img"></div><span id="points" class="box tag" aria-label="Points" data-icon="barStar"></span></div>
+      <div class="tags"><span id="count" class="box tag" data-icon="barCandle"></span><span id="clock" class="box tag" aria-label="Time" data-icon="barClock"></span><div id="lives" role="img"></div><span id="points" class="box tag" aria-label="Points" data-icon="barStar"></span><span id="pawns" class="box tag" role="img" hidden></span></div>
       <div class="keys"><button id="pause" type="button" aria-label="Pause" data-icon="pause"></button></div>
     </div>
     <p id="hint" role="status" hidden></p>
     <p id="toast" class="box" role="status"></p>
+    <div id="unlocked" role="status"></div>
   </div>
   <div id="pad" aria-hidden="true"><div id="dpad"><button type="button" data-key="left" data-icon="bigLeft" tabindex="-1"></button><button type="button" data-key="right" data-icon="bigRight" tabindex="-1"></button></div><button type="button" data-key="jump" id="jump" data-icon="bigUp" tabindex="-1">Jump</button></div>
 </main>
@@ -67,11 +69,15 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
   <div class="keys2">
     <button id="musicKey" type="button" data-icon="music"></button><button id="soundKey" type="button" data-icon="sound"></button>
   </div>
+  <button id="polderKey" type="button" class="wide" data-icon="mill" hidden></button>
 </section>
 
 <section id="rent" class="panel low" hidden>
-  <h2 tabindex="-1" class="head"><i data-pic="house"></i><span>Rent, please!</span></h2>
-  <button id="pay" type="button" class="go">Pay</button>
+  <div id="deed">
+    <h2 tabindex="-1"><small>Title deed</small> Kalverstraat</h2>
+    <dl><dt>Rent</dt><dd id="rentDue"></dd><dt>You have</dt><dd id="rentHave"></dd></dl>
+  </div>
+  <div class="row"><button id="noPay" type="button">Go to jail</button><button id="pay" type="button" class="go">Pay</button></div>
 </section>
 
 <section id="over" class="panel low" hidden>
@@ -165,9 +171,11 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <script src="sprites.js"></script>
 <script src="costumes.js"></script>
 <script src="icons.js"></script>
+<script src="emojis.js"></script>
 <script src="buttons.js"></script>
 <script src="extras.js"></script>
 <script src="secrets.js"></script>
+<script src="polder.js"></script>
 <script src="game.js"></script>
 <script src="ui.js"></script>
 </body>

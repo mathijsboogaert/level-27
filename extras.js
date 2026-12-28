@@ -31,7 +31,8 @@ const Fun = {
   // every mob you hit before touching the ground again is worth more: 200, 400, 600...
   mob(c, x, y) {
     this.chain++; c.dead = 1; c.y = GROUND * T - 16;
-    score(200 * Math.min(this.chain, 5), x, y);
+    if (!c.paid) score(200 * Math.min(this.chain, 5), x, y);
+    c.paid = true;
     if (this.chain > 1) floats.push({ x: x - 10, y: y - 9, text: 'COMBO X' + this.chain, life: 45 });
     Sound.play('stomp', this.chain - 1); this.hit(4); this.buzz(15);
   },

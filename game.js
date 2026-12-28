@@ -12,9 +12,13 @@ const LEVEL = {
     egg: 130, rook: [102, 104, 100], // x, and for the rook the x it starts on, slides to from the left, and the pawn it takes from the right
     bridge: [102, 5, 7], bomber: [74, 3], // the bridge the rook opens: x, y, width. The bomb's walk, and later the hole: x, width
     ghost: [53, 56.5, 2.4], // from, to, row. Right after a present with disco mode in it
-    street: [69, 5, 3], // the property space: x, y, width. One jump up from the orange bricks
-    prizes: { rent: [70, 3], duck: [135, 2], rook: [107, 4], bomb: [75, 12], swamp: [189, 9] },
+    street: 66, jail: 60, // two of the property squares. The Kalverstraat is under the orange bricks, where most people go over the top. Jail is where you go if you don't pay
+    prizes: { rent: [66.5, 10], duck: [135, 2], rook: [107, 4], bomb: [75, 12], swamp: [189, 9] },
     mud: [183, 4], cave: [178, 191, 3, 179], // past the exit. The pool: x, width. The cave under it: from, to, ceiling row, x of the ladder
+  },
+  polder: { // see polder.js. Where the middle of each pawn is, and the last fruit's walk
+    pawns: { windmill: [153, 1.31], girl: [126, -3.69], boy: [162, 4.31], clogs: [172.8, 10.2] }, // by balloon, by duck, off the back of the last fruit, and over the front door
+    fruit: [159, 164.5],
   },
   bricks: [ // x, y, colour
     [26, 7, '#7a3fc0'], [27, 7, '#7a3fc0'], [28, 7, '#7a3fc0'], [27, 6, '#7a3fc0'], [36, 8, '#ffd23f'], [37, 8, '#ffd23f'], [36, 7, '#ffd23f'], [37, 7, '#ffd23f'],
@@ -22,12 +26,13 @@ const LEVEL = {
     [126, 8, '#3fae5a'], [127, 8, '#3fae5a'], [127, 7, '#3fae5a'], [128, 7, '#3fae5a']],
   hearts: [[56, 4], [119, 3]], // an extra life each
   scroll: [17, 7], // the invite: just too high to reach without jumping
-  planks: [[38, 4, 4], [50, 8, 3], [54, 5, 4], [77, 8, 3], [81, 5, 4], [87, 8, 3], [112, 7, 3], [116, 4, 5], [134, 8, 4], [139, 5, 4]], // x, y, width
+  planks: [[38, 4, 4], [50, 8, 3], [54, 5, 4], [77, 8, 3], [81, 5, 4], [87, 8, 3], [112, 7, 3], [116, 4, 5], [134, 8, 4], [139, 5, 4],
+    [152, 2, 2], [125, -3, 2], [161, 5, 2]], // x, y, width. The last three have a pawn on them
   candles: [[8, 10], [10, 10], [27, 5], [22, 7], [30, 7], [31, 7], [37, 6], [38, 3], [39, 3], [44, 6], [51, 7], [55, 4], [57, 4], [67, 6],
     [72, 7], [78, 7], [82, 4], [84, 4], [88, 7], [98, 10], [104, 6], [113, 6], [117, 3], [120, 3], [128, 6], [135, 7], [141, 4]],
   gifts: [[20, 7, 'points'], [47, 7, 'disco'], [70, 7, 'points'], [93, 7, 'disco'], [124, 7, 'life'], [145, 7, 'disco']], // x, y, what's inside. Bump from below
   balloons: [[30.5, 9], [34, 8], [58, 9], [62, 8], [85, 9], [107.5, 8], [119, 9], [147, 8], [150, 7]], // x, y. Land on one and you fly
-  arcs: [1, 3, 5, 7, 8], // balloons with a trail of dots above them
+  arcs: [1, 3, 5, 7], // balloons with a trail of dots above them
   splits: [33, 61, 93, 122, 150], // where you hear if you're ahead of your best run
   walkers: [28, 48, 63, 64.6, 99, 100.6, 131, 148, 149.6, 151.2],
   hoppers: [34, 69, 95, 123, 144],
@@ -46,7 +51,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Game = {
   // title, play, scroll (grabbed it), booth (in the dressing room), door, party, over
   mode: 'title', costume: 'boy bald duck', sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0,
-  onCandle() {}, onDisco() {}, onSplit() {}, onScroll() {}, onMissed() {}, onNearBooth() {}, onBooth() {}, onDoor() {}, onFall() {}, onSnake() {}, onLadder() {}, onDuck() {}, onBridge() {}, onBoom() {}, onBoo() {}, onRent() {}, onSecret() {}, onLives() {}, onOver() {},
+  onCandle() {}, onDisco() {}, onSplit() {}, onScroll() {}, onMissed() {}, onNearBooth() {}, onBooth() {}, onDoor() {}, onFall() {}, onSnake() {}, onLadder() {}, onDuck() {}, onBridge() {}, onBoom() {}, onBoo() {}, onRent() {}, onSecret() {}, onPawn() {}, onDie() {}, onLives() {}, onOver() {},
 };
 
 const solid = new Map(); // "x,y" -> kind
@@ -166,7 +171,16 @@ const levelArt = (() => {
     else if (n % 3 === 1) { R('#7fb08a', px - 6, top + 9, 13, 1); R('#7fb08a', px - 4, top + 11, 9, 1); R('#7fb08a', px - 2, top + 13, 5, 1); }
     else { pixelText(c, '1', px - 5, top + 9, '#e5344e'); R('#3fae5a', px + 1, top + 10, 5, 3); R('#8fdc7c', px + 1, top + 10, 5, 1); R('#24793f', px + 3, top + 11, 1, 1); }
   };
-  ground(60, 84, path); ground(121, END_W, path); ground(END_W, LEVEL_W, grass);
+  ground(60, 84, path);
+  { // jail: just walk out
+    const px = LEVEL.secrets.jail * T; R(INK, px, top, 33, 18); R('#f08a24', px + 1, top + 1, 31, 16); R('#ffc27a', px + 1, top + 1, 31, 1); R('#c9651a', px + 1, top + 15, 31, 2); R(INK, px + 5, top + 6, 23, 9); R('#fff0d0', px + 6, top + 7, 21, 7); pixelText(c, 'JAIL', px + 17 - (textWidth('JAIL') >> 1), top + 8, INK);
+    for (let x = 3; x < 32; x += 4) R(INK, px + x, top + 2, 1, 3);
+  }
+  { // the most expensive street in the game, no bigger than the others
+    const px = LEVEL.secrets.street * T; R(INK, px, top, 33, 18); R('#d5ecd2', px + 1, top + 1, 31, 16); R('#2a3f9e', px + 1, top + 1, 31, 2); R(INK, px, top + 3, 33, 1);
+    ['KALVER', 'STRAAT'].forEach((w, i) => pixelText(c, w, px + 17 - (textWidth(w) >> 1), top + 5 + i * 6, INK));
+  }
+  ground(121, END_W, path); ground(END_W, LEVEL_W, grass);
   swampEdge(c, R);
   ground(92, 118, (x, px) => { // card table
     R(INK, px, top, T, 6); R('#f0b878', px, top + 1, T, 1); R('#c98a4b', px, top + 2, T, 2); R('#9a5a2c', px, top + 4, T, 1);
@@ -182,16 +196,16 @@ const levelArt = (() => {
   // things to walk past
   const piece = (art, x, h, color) => paint(c, art, x * T, top - h, { ...PAL, X: color, x: mix(color, INK, 0.35), l: mix(color, '#ffffff', 0.45) });
   const token = (x, color) => piece(PAWN, x, 14, color);
-  token(33, '#58d0e0'); token(61, '#e5344e'); token(63.2, '#ffd23f'); token(64.3, '#3fae5a'); token(122, '#7a3fc0'); token(136, '#ff6fa3'); token(143, '#58d0e0');
-  [['#e5344e', 162], ['#ffd23f', 163], ['#58d0e0', 173], ['#3fae5a', 174], ['#ff6fa3', 175]].forEach(([k, x]) => token(x, k));
-  piece(KNIGHT, 40, 20, '#5f4a7a'); piece(KNIGHT, 52, 20, '#fff0d0');
-  [[93, 'heart'], [94.1, 'spade'], [95.2, 'back'], [96.3, 'club'], [106.5, 'diamond'], [107.6, 'back'], [131, 'spade'], [146, 'diamond']].forEach(([x, suit]) => {
+  token(61, '#e5344e'); token(122, '#7a3fc0');
+  [['#58d0e0', 174.6], ['#3fae5a', 175.6], ['#ff6fa3', 176.6]].forEach(([k, x]) => token(x, k));
+
+  [[93, 'heart'], [106.5, 'diamond']].forEach(([x, suit]) => {
     const px = Math.round(x * T), ink = suit === 'heart' || suit === 'diamond' ? '#e5344e' : INK;
     R(INK, px + 1, top - 23, 14, 23); R(INK, px, top - 22, 16, 21); R('#ffffff', px + 1, top - 22, 14, 21); R('#d9cfe6', px + 13, top - 21, 2, 20); R('#d9cfe6', px + 1, top - 3, 14, 2);
     if (suit === 'back') { R('#2f6fd8', px + 3, top - 20, 9, 16); for (let j = 0; j < 16; j++) for (let i = 0; i < 9; i++) if ((i + j) % 4 === 0 || (i - j + 16) % 4 === 0) R('#a8d8f0', px + 3 + i, top - 20 + j, 1, 1); return; }
     paint(c, SUITS[suit], px + 4, top - 15); R(ink, px + 2, top - 20, 2, 3); R(ink, px + 11, top - 6, 2, 3);
   });
-  arcade(11 * T, top); arcade(88 * T, top);
+  arcade(11 * T, top);
   { // the clock starts here
     const px = START_X * T; R(INK, px - 1, top - 24, 6, 24); R('#c98a4b', px, top - 23, 2, 23); R('#9a5a2c', px + 2, top - 23, 2, 23);
     R(INK, px - 14, top - 40, 32, 17); R('#3fae5a', px - 13, top - 39, 30, 15); R('#8fdc7c', px - 13, top - 39, 30, 1); R('#24793f', px - 13, top - 26, 30, 2);
@@ -341,7 +355,7 @@ const skyline = [0, 1].map(layer => { // two rows of gabled houses, recoloured p
 
 // ---- play ----
 const P = { x: 48, y: 0, vx: 0, vy: 0, w: 10, h: 20, dir: 1, ground: false, coyote: 0, buffer: 0, hurt: 0, land: 0, slide: null, climb: 0, spawn: 3 };
-let floats = [], mobs = [], pellets = [], bits = [], cam = 0, missed = false, nearBooth = false;
+let floats = [], mobs = [], pellets = [], bits = [], cam = 0, soar = 0, missed = false, nearBooth = false;
 
 function reset() {
   Object.assign(P, { x: 6 * T, y: GROUND * T - P.h, vx: 0, vy: 0, dir: 1, hurt: 0, land: 0, slide: null, climb: 0, boost: false, spawn: 6 });
@@ -350,8 +364,9 @@ function reset() {
   mobs = [...LEVEL.walkers, ...LEVEL.hoppers].map((x, i) => ({ x: x * T, y: GROUND * T - 16, vx: -0.4, dead: 0, hops: i >= LEVEL.walkers.length, fruit: i >= LEVEL.walkers.length ? 4 : i % 4, vy: 0, wait: 60 + i * 23 % 70 }));
   pellets = LEVEL.pellets.flatMap(([a, b, y]) => Array.from({ length: (b - a) * 2 + 1 }, (_, i) => ({ x: a * T + i * 8 + 7, y: y * T + 8 })));
   for (const n of LEVEL.arcs) { const [x, y] = LEVEL.balloons[n]; for (let i = 0; i < 6; i++) pellets.push({ x: x * T + 8 + i * 13, y: Math.round(y * T - 88 + (i - 2.5) ** 2 * 3) }); }
-  bits = []; cam = 0;
+  bits = []; cam = soar = 0;
   Secrets.reset();
+  Polder.reset();
 }
 const overlaps = (x, y, w, h, fn) => {
   for (let i = Math.floor(x / T); i <= Math.floor((x + w - 0.01) / T); i++)
@@ -370,6 +385,7 @@ function step() {
     const target = Math.max(0, Math.min(P.x - VW * (Game.mode === 'booth' ? 0.5 : 0.4), camEnd()));
     cam += (target - cam) * 0.12;
   }
+  soar += (((Secrets.ride || P.y < -30) && !Secrets.under && Game.mode === 'play' ? Math.max(0, 80 - P.y - (Game.oy - Math.round(soar))) : 0) - soar) * 0.1;
   Fun.fireworks();
   if (Game.mode !== 'play') return;
   // the clock only runs while playing, from the start line to the front door
@@ -432,9 +448,10 @@ function step() {
 
   Fun.step();
   Secrets.step();
+  Polder.step();
   if (Game.mode !== 'play' || Secrets.under) return;
   for (const c of mobs) {
-    if (c.dead) { c.dead++; continue; }
+    if (c.dead) { if (++c.dead > 200 && c.again) { c.dead = 0; c.x = c.range[0]; } continue; }
     if (Math.abs(c.x - P.x) > VW) continue;
     if (c.hops) { // stops for a moment, then hops
       const floor = GROUND * T - 16;
@@ -529,14 +546,15 @@ function paintSky([top, mid, low, far], base) {
   return { pattern: ctx.createPattern(strip, 'repeat-x'), clouds: cloudParts.map(p => tint(p, colors)) };
 }
 function backdrop(progress, scroll, oy) {
+  if (Polder.land(progress, scroll, oy)) return;
   const pal = skyAt(progress), [, , low, far, near] = pal, base = oy + GROUND * T, t = reducedMotion ? 0 : Game.time;
   const key = [palKey, VW, VH, base].join();
   if (sky.key !== key) sky = { key, ...paintSky(pal, base) };
   ctx.fillStyle = sky.pattern; ctx.fillRect(0, 0, VW, VH);
   if (progress > 0.55) {
-    ctx.fillStyle = '#fff4d6'; const n = Math.min(1, (progress - 0.55) * 3) * VW * Math.max(60, base - 80) / 800;
+    ctx.fillStyle = '#fff4d6'; const up = Math.round(soar), high = Math.max(60, base - up - 80), n = Math.min(1, (progress - 0.55) * 3) * VW * high / 800;
     for (let i = 1; i < n; i++) {
-      const x = Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1 * VW), y = Math.floor(Math.abs(Math.sin(i * 78.233) * 12543.1) % 1 * Math.max(60, base - 80)), blink = (t >> 5) + i;
+      const x = Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1 * VW), y = (Math.floor(Math.abs(Math.sin(i * 78.233) * 12543.1) % 1 * high) + up) % high, blink = (t >> 5) + i;
       if (blink % 9 === 0) continue;
       ctx.fillRect(x, y, 1, 1); if (i % 11 === 0 && blink % 4) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
     }
@@ -583,7 +601,8 @@ function lights(from, to, y, scroll) {
     }
   }
 }
-function person(look, frame, x, y, flip) {
+function person(...who) { Polder.cast(() => drawPerson(...who)); }
+function drawPerson(look, frame, x, y, flip) {
   const s = heroSprite(look, frame); // 32 x 40, x is the middle and y the feet
   ctx.save(); ctx.translate(Math.round(x) - 16, Math.round(y) - 40);
   if (flip) { ctx.translate(32, 0); ctx.scale(-1, 1); }
@@ -651,11 +670,12 @@ function drawWorld(oy) {
     ctx.drawImage(sprites.candle[still ? 0 : (t >> 3) + i & 1], px, py);
   });
   Secrets.draw(c, oy);
-  for (const k of mobs) {
+  Polder.draw(c, oy);
+  Polder.cast(() => { for (const k of mobs) {
     if (k.dead > 24) continue;
     const x = Math.round(k.x) - c, beat = t >> 3 & 1;
     if (k.bomb) Secrets.drawBomber(k, x, Math.round(oy + k.y)); else ctx.drawImage(k.dead ? sprites.fruit[k.fruit].flat : sprites.fruit[k.fruit].walk[beat], x, Math.round(oy + k.y));
-  }
+  } });
   Fun.drawThings(c, oy);
 }
 function centered(text, x, y, color) { pixelText(ctx, text, Math.round(x - textWidth(text) / 2), y, color); }
@@ -664,15 +684,20 @@ function centered(text, x, y, color) { pixelText(ctx, text, Math.round(x - textW
 const camPx = () => Math.round(P.x) - Math.round(P.x - cam);
 function signLines(text, width) {
   const lines = [''];
-  for (const word of text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().split(/\s+/)) {
+  for (const word of Emojis.tidy(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().split(/\s+/)) {
     const joined = (lines.at(-1) + ' ' + word).trim();
     if (textWidth(joined) <= width || !lines.at(-1)) lines[lines.length - 1] = joined; else lines.push(word);
   }
-  return lines.slice(0, 2).map(l => { while (textWidth(l) > width) l = l.slice(0, -1); return l; });
+  return lines.slice(0, 2).map(l => { while (textWidth(l) > width) l = Emojis.split(l).slice(0, -1).join(''); return l; });
 }
+// a line with an emoji is taller than one with only letters
+const lineHeights = lines => lines.map(l => Emojis.split(l).some(ch => Emojis.art.has(ch)) ? 11 : 5);
+const textHeight = lines => { const hs = lineHeights(lines), tall = hs.filter(h => h > 5).length; return hs.reduce((a, b) => a + b, 0) + (hs.length - 1) * (3 - tall); };
 function board(x, y, w, h, lines) {
   rect(ctx, '#24102f', x, y, w, h); rect(ctx, '#ffd23f', x + 1, y + 1, w - 2, h - 2); rect(ctx, '#fff0a8', x + 1, y + 1, w - 2, 1); rect(ctx, '#d98f1c', x + 1, y + h - 2, w - 2, 1);
-  lines.forEach((l, i) => centered(l, x + w / 2, Math.round(y + h / 2 - lines.length * 4 + 1 + i * 8), '#24102f'));
+  const hs = lineHeights(lines), gap = 3 - hs.filter(t => t > 5).length;
+  let top = Math.round(y + (h - textHeight(lines)) / 2);
+  lines.forEach((l, i) => { centered(l, x + w / 2, top + (hs[i] - 5) / 2, '#24102f'); top += hs[i] + gap; });
 }
 function drawBooth(x, y) {
   if (x > VW + 30 || x < -90) return;
@@ -687,11 +712,12 @@ function drawBooth(x, y) {
   if (busy) { R('#5b2b3a', x + 19, y - 3, 4, 3); R('#5b2b3a', x + 26, y - 3, 4, 3); }
   R(INK, x - 4, y - 50, 56, 10); for (let i = 0; i < 9; i++) { const k = i % 2; R(k ? '#ffffff' : '#ff6f6b', x - 3 + i * 6, y - 49, 6, 8); R(k ? '#d9cfe6' : '#c4405a', x - 3 + i * 6, y - 43, 6, 2); R('#ffffff', x - 3 + i * 6, y - 49, 6, 1); }
   for (const a of [5, 40]) { R(INK, x + a, y - 60, 4, 10); R('#c98a4b', x + a + 1, y - 60, 2, 9); }
-  R(INK, x - 23, y - 86, 94, 31); R('#e5344e', x - 22, y - 85, 92, 29); R('#ff8a94', x - 22, y - 85, 92, 1); R('#a81c3c', x - 22, y - 57, 92, 1);
+  const sign = Game.sign.trim() ? signLines(Game.sign, 78) : ['DRESSING', 'ROOM'], up = Math.max(0, textHeight(sign) - 17); // up: two lines with emojis need a taller sign
+  R(INK, x - 23, y - 86 - up, 94, 31 + up); R('#e5344e', x - 22, y - 85 - up, 92, 29 + up); R('#ff8a94', x - 22, y - 85 - up, 92, 1); R('#a81c3c', x - 22, y - 57, 92, 1);
   const bulb = (a, b, i) => R((i + beat) % 2 ? '#ffffff' : '#ffd23f', x + a, y + b, 2, 2); // chasing lights
-  for (let i = 0; i < 12; i++) { bulb(-21 + i * 8, -84, i); bulb(-21 + i * 8, -59, i + 1); }
-  for (let j = 1; j < 3; j++) { bulb(-21, -84 + j * 8, j); bulb(67, -84 + j * 8, j + 1); }
-  board(x - 18, y - 81, 84, 21, Game.sign.trim() ? signLines(Game.sign, 78) : ['DRESSING', 'ROOM']);
+  for (let i = 0; i < 12; i++) { bulb(-21 + i * 8, -84 - up, i); bulb(-21 + i * 8, -59, i + 1); }
+  for (let j = 1; j < 3; j++) { const at = -84 - up + Math.round(j * (25 + up) / 3); bulb(-21, at, j); bulb(67, at, j + 1); }
+  board(x - 18, y - 81 - up, 84, 21 + up, sign);
 }
 const floors = {}; // the dance floor, one picture per colour of the beat
 function danceFloor(phase, base, mid) {
@@ -740,13 +766,13 @@ function drawParty(oy) {
   const sx = mid + gap - 4; // the guest's name on a sign, on the other side of the cake
   rect(ctx, '#24102f', sx - 1, base - 22, 4, 22); rect(ctx, '#c98a4b', sx, base - 22, 1, 22); rect(ctx, '#9a5a2c', sx + 1, base - 22, 1, 22);
   const label = Game.guestName ? signLines(Game.guestName, 40) : ['PARTY'], bw = Math.max(26, ...label.map(l => textWidth(l) + 8));
-  board(Math.round(Math.min(sx + 1 - bw / 2, VW - bw - 2)), base - 40, bw, 9 + label.length * 8, label);
+  board(Math.round(Math.min(sx + 1 - bw / 2, VW - bw - 2)), base - 40, bw, 12 + textHeight(label), label);
   if (VW > 280) for (const [i, d] of [-122, 118, -152, 148].entries()) { const k = ['#e5344e', '#ffd23f', '#58d0e0', '#3fae5a'][i]; paint(ctx, PAWN, mid + d - 6, Math.round(base - 14 - hop(i)), { ...PAL, X: k, x: mix(k, '#24102f', 0.35), l: mix(k, '#ffffff', 0.45) }); }
   if (!reducedMotion) for (let i = 0; i < 70; i++) { const turn = (t >> 3) + i & 1; rect(ctx, bulbs[i % 4], Math.round((i * 61 + Math.sin(t / 30 + i) * 8) % VW), Math.round((i * 37 + t * (0.4 + i % 5 * 0.12)) % VH), turn ? 3 : 1, turn ? 1 : 3); }
 }
 function draw() {
   // Game.lift: how much of the bottom a panel covers, so the cast stays in view
-  const oy = VH - ROWS * T - Math.max(Game.lift, Math.min(34, Math.max(0, Math.floor((VH - ROWS * T) / 2))));
+  const oy = VH - ROWS * T - Math.max(Game.lift, Math.min(34, Math.max(0, Math.floor((VH - ROWS * T) / 2)))) + Math.round(soar); // soar: the view goes up with the duck
   Game.oy = oy;
   if (Game.mode === 'party') return drawParty(oy);
   if (Game.mode === 'title') cam = 0;
@@ -777,7 +803,7 @@ let last = 0, acc = 0;
 function loop(now) {
   acc = Math.min(acc + now - last, 80); last = now;
   if (!Game.paused) while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; } else acc = 0;
-  draw();
+  Polder.paint(draw);
   requestAnimationFrame(loop);
 }
 

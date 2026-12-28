@@ -14,6 +14,7 @@
     music: ['..XXXXXX', '..XXXXXX', '..X....X', '..X....X', '..X....X', 'XXX..XXX', 'XXX..XXX', '.X....X'],
     send: ['XX', 'XXXXX', '.XXXXXXX', '.....XXXXX', '.XXXXXXX', 'XXXXX', 'XX'],
     tee: ['..XX...XX', '.XXXXXXXXX', 'XXXXXXXXXXX', 'XX.XXXXX.XX', '...XXXXX', '...XXXXX', '...XXXXX', '...XXXXX'],
+    mill: ['X.......X', '.X.....X', '..X...X', '...XXX', '...XXX', '..XXXXX', '.X.XXX.X', 'X..XXX..X', '..XXXXX', '..XXXXX'],
     party: ['..X.X.X', '..X.X.X', '.XXXXXXX', '.XXXXXXX', '', 'XXXXXXXXX', 'XXXXXXXXX', 'XXXXXXXXX'],
     wait: ['XXXXXXX', '.X...X', '.XXXXX', '..XXX', '...X', '..X.X', '.X.X.X', '.XXXXX', 'XXXXXXX'],
     // small enough for the 8 pixel numbers in the top bar

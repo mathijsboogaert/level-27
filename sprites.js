@@ -220,12 +220,13 @@ const FONT = Object.fromEntries(`A 010 101 111 101 101|B 110 101 110 101 110|C 0
   .split('|').map(g => { const [k, ...rows] = g.split(' '); return [k, rows]; }));
 function pixelText(ctx, text, x, y, color, size = 1) {
   ctx.fillStyle = color;
-  for (const ch of text.toUpperCase()) {
-    const g = FONT[ch];
+  for (const ch of Emojis.split(text.toUpperCase())) {
+    const g = FONT[ch], emoji = Emojis.art.get(ch);
+    if (emoji) { ctx.drawImage(Emojis.picture(ch), x, y + 2 - (emoji.length >> 1)); x += Emojis.width(ch) + 1; continue; } // always one pixel per pixel
     if (!g) { x += 3 * size; continue; }
     g.forEach((row, j) => [...row].forEach((b, i) => { if (b === '1') ctx.fillRect(x + i * size, y + j * size, size, size); }));
     x += (g[0].length + 1) * size;
   }
   return x;
 }
-const textWidth = text => [...text.toUpperCase()].reduce((w, ch) => w + (FONT[ch] ? FONT[ch][0].length + 1 : 3), -1);
+const textWidth = text => Emojis.split(text.toUpperCase()).reduce((w, ch) => w + (FONT[ch] ? FONT[ch][0].length + 1 : Emojis.art.has(ch) ? Emojis.width(ch) + 1 : 3), -1);

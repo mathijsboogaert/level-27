@@ -38,7 +38,7 @@
     panels.forEach(p => { $(p).hidden = p !== panel; });
     Game.mode = mode; document.body.dataset.mode = mode;
     $('hud').hidden = mode !== 'play' && mode !== 'rent'; // the clock stays in view, standing still
-    $('toast').classList.remove('show');
+    $('toast').classList.remove('show'); $('unlocked').classList.remove('show');
     Game.keys = {};
     measure();
     guardBack(panel);
@@ -109,7 +109,7 @@
     Fun.ghost = store.get('ghost:' + plain(guest.name));
     reset();
     if (outfit.trim() || store.get(lookKey())) Game.dressed = true; // been in the dressing room
-    count(); lives(); show(null, 'play');
+    count(); lives(); pawnTags(); show(null, 'play');
     toast(guest.time ? `Time to beat: ${clock(guest.time)}` : Game.hasScroll ? '27 candles. Get them all!' : `Hi ${guest.name}! Go find your invite!`, guest.time ? 'stopwatch' : Game.hasScroll ? 'candle' : 'scroll');
     setTimeout(rival, 1200);
   }
@@ -155,7 +155,7 @@
     return { ...r, refused };
   }
   // on the leaderboard people go by their costume, until they have one it's just their name
-  const called = x => x.goingAs || x.name;
+  const called = x => Emojis.tidy(x.goingAs) || Emojis.tidy(x.name);
   // the character someone plays with, hat and all
   function figure(x) {
     const s = heroSprite(dressed(lookFrom(x.look), costumeOf(x.goingAs))), px = s.getContext('2d').getImageData(0, 0, 32, 40).data, top = px.findIndex((v, i) => i % 4 === 3 && v) / 128 | 0;
@@ -189,7 +189,7 @@
     $('allScores').hidden = shown.length === rows.length;
     $('board').tBodies[0].replaceChildren(...shown.map(x => {
       const tr = document.createElement('tr'); tr.className = x.place === at + 1 ? 'me' : '';
-      const name = el('span'); name.className = x.out ? 'called out' : 'called'; name.append(el('b', called(x))); if (x.goingAs) name.append(el('small', x.name));
+      const name = el('span'); name.className = x.out ? 'called out' : 'called'; name.append(el('b', called(x))); if (x.goingAs) name.append(el('small', Emojis.tidy(x.name)));
       if (x.out) name.append(Object.assign(el('span', ', not coming'), { className: 'hide' })); // the grey, for who can't see it
       const who = document.createElement('td'), line = document.createElement('div'), place = ['first', 'second', 'third'][x.place - 1];
       line.append(place ? icon(place) : el('span', String(x.place)), figure(x), name); who.append(line);
@@ -239,14 +239,14 @@
   const count = () => { $('count').textContent = `${Game.candles}/27`; $('count').setAttribute('aria-label', `${Game.candles} of 27 candles`); };
   let toastTimer;
   function toast(text, name, ms = 2600) {
-    $('toast').replaceChildren(...(name ? [icon(name)] : []), el('span', text)); $('toast').classList.add('show');
+    $('toast').replaceChildren(...(name ? [typeof name === 'string' ? icon(name) : name] : []), el('span', text)); $('toast').classList.add('show');
     // the box hugs the longest line, also when the text wraps
     const span = $('toast').lastChild, r = document.createRange(); r.selectNodeContents(span); span.style.width = Math.ceil(r.getBoundingClientRect().width / Game.px) * Game.px + 'px';
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
   }
   Game.onCandle = () => { count(); if (Game.candles === 27) toast('All 27! Now run to the party!', 'cake'); };
   function lives() {
-    $('lives').replaceChildren(...Array.from({ length: Game.lives }, () => { const c = makeCanvas(11, 10); paint(c.getContext('2d'), HEART, 0, 0); return c; }));
+    $('lives').replaceChildren(...Array.from({ length: Game.lives }, () => { const c = makeCanvas(11, 10); paint(c.getContext('2d'), HEART, 0, 0); return Polder.recolor(c); }));
     $('lives').setAttribute('aria-label', `${Game.lives} lives`);
   }
   Game.onLives = change => { lives(); if (change > 0) toast('Extra life! Spend it wisely.', 'heart'); };
@@ -274,27 +274,65 @@
     const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!', swamp: 'Get out of my swamp!' }[id]}`, sets = unlocked();
     if (!sets.includes(id)) store.set(setsKey(), [...sets, id]);
     const set = [HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ');
-    if (sets.includes(id) || !set) return toast(found, 'egg');
-    fresh = true; toast(`${found} Unlocked: ${set}!`, 'shirt', 4500);
+    if (sets.includes(id) || !set) return toast(found, wearing(id));
+    fresh = true; toast(`${found} Unlocked: ${set}!`, wearing(id), 4500);
   };
+  // your own head in the hat of that secret
+  function wearing(id) {
+    const s = heroSprite(`${Game.costume.split(' ')[0]} ${SETS[id].hat || 'bald'} duck`, 'idle'), h = 31, data = s.getContext('2d').getImageData(0, 0, s.width, h).data, xs = [], ys = [];
+    for (let i = 3; i < data.length; i += 4) if (data[i]) { xs.push((i >> 2) % s.width); ys.push(Math.floor((i >> 2) / s.width)); }
+    const x = Math.min(...xs), y = Math.min(...ys), c = makeCanvas(Math.max(...xs) - x + 1, h - y); c.getContext('2d').drawImage(s, -x, -y); return pixels(c);
+  }
+  const pixels = c => { c.style.cssText = `width:calc(${c.width}*var(--px));height:calc(${c.height}*var(--px));flex:none`; c.setAttribute('aria-hidden', 'true'); return c; };
+  Game.onDie = away => away ? toast('Hey, come back here!', 'bomb') : toast('It got away! Back in the hole it goes.', 'bomb');
+
+  // ---- the four pawns, and Polderen mode ----
+  const polderKey = () => 'polder:' + plain(guest.name);
+  const pawnTags = () => {
+    $('pawns').hidden = !Polder.got.size; document.body.classList.toggle('pawned', !!Polder.got.size);
+    $('pawns').setAttribute('aria-label', `${Polder.got.size} of 4 pawns`);
+    $('pawns').replaceChildren(...Object.keys(PAWNS).map(id => pixels(Polder.mini(id, Polder.got.has(id)))));
+  };
+  Game.onPawn = (id, n) => {
+    pawnTags();
+    if (n < 4) return toast(n === 1 ? `A ${PAWNS[id].name} pawn! It's not alone.` : `The ${PAWNS[id].name}!`, pixels(Polder.big(id)));
+    if (store.get(polderKey()) !== null) return toast('All four pawns!', pixels(Polder.big(id)));
+    store.set(polderKey(), true); Polder.turn(true, true); lives(); Sound.play('win'); $('toast').classList.remove('show');
+    const corners = [0, 1, 2, 3].map(i => { const c = pixels(Polder.corner()); c.className = 'corner c' + i; return c; });
+    $('unlocked').replaceChildren(...corners, pixels(Polder.logo()), el('span', 'Polderen mode unlocked')); $('unlocked').classList.add('show');
+    setTimeout(() => $('unlocked').classList.remove('show'), 6000);
+  };
+  function polderSwitch() {
+    const on = store.get(polderKey());
+    $('polderKey').hidden = on === null; $('polderKey').textContent = `Polderen mode ${on ? 'on' : 'off'}`; $('polderKey').setAttribute('aria-pressed', !!on);
+  }
+  $('polderKey').addEventListener('click', () => { const on = !store.get(polderKey()); store.set(polderKey(), on); Polder.turn(on, true); polderSwitch(); lives(); });
   Game.onLadder = () => toast('Up you go!');
   Game.onSnake = () => toast('Sssorry! Down you go!', 'snake');
   Game.onMissed = () => toast('You missed your invite! Jump!', 'scroll');
   Game.onScroll = () => { store.set('knows', true); Sound.music(''); setTimeout(() => { if (Game.mode === 'scroll') openScroll('play'); }, 800); };
-  // ---- the rent: everything waits until you pay ----
+  // ---- the rent: everything waits until you pay, or don't ----
   let billedAt = 0;
-  Game.onRent = () => { billedAt = performance.now(); show('rent', 'rent'); };
-  function payRent() {
+  const JAIL = ['ooooooooooo', 'oSoSSoSSoSo', 'oSoSSoSSoSo', 'oSoSSoSSoSo', 'oSoSSoSSoSo', 'oSoSSoSSoSo', 'oSoSSoSSoSo', 'oSoSSoSSoSo', 'ooooooooooo'];
+  Game.onRent = () => {
+    billedAt = performance.now(); const poor = Game.points < RENT;
+    $('rentDue').textContent = `${RENT} XP`; $('rentHave').textContent = `${Game.points} XP`;
+    $('pay').disabled = poor; show('rent', 'rent');
+  };
+  function rent(pay) {
     if (Game.mode !== 'rent' || performance.now() - billedAt < 400) return; // not by the thumb or key that was still jumping
-    show(null, 'play'); Secrets.pay();
+    show(null, 'play'); if (pay) return Secrets.pay();
+    Secrets.jail(); toast('Go to jail!', pixels(toSprite(JAIL, 11, 9)));
   }
-  $('pay').addEventListener('click', payRent);
-  addEventListener('keydown', e => { if (Game.mode === 'rent' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) payRent(); } }); // paying isn't also a jump
+  $('pay').addEventListener('click', () => rent(true));
+  $('noPay').addEventListener('click', () => rent(false));
+  // the key that says yes isn't also a jump
+  addEventListener('keydown', e => { if (Game.mode === 'rent' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) rent(!$('pay').disabled && document.activeElement !== $('noPay')); } });
 
   // ---- pause menu ----
   function pause() {
     if (Game.mode !== 'play') return;
-    $('menuNote').textContent = ''; $('menuRsvp').hidden = !!guest.host;
+    $('menuNote').textContent = ''; $('menuRsvp').hidden = !!guest.host; polderSwitch();
     Sound.hush(); show('menu', 'pause'); $('resume').focus({ preventScroll: true });
   }
   function resume() { Sound.unlock(); show(null, 'play'); Sound.music(); }
@@ -471,7 +509,7 @@
     afterName = next;
     $('nameError').textContent = ''; $('whoTitle').textContent = next === 'play' ? 'Player 1, who are you?' : 'Who goes there?';
     if (!$('name').value) $('name').value = store.get('last') || '';
-    guest = null; Game.guestName = ''; show('who', 'title'); $('name').focus();
+    Polder.turn(false); guest = null; Game.guestName = ''; show('who', 'title'); $('name').focus();
   }
   $('toName').addEventListener('click', () => who('rsvp'));
   $('whoBack').addEventListener('click', () => show('title', 'title'));
@@ -482,6 +520,7 @@
     if (g.host && !g.solo && here.runs) store.set(key, { ...here, runs: here.runs = here.runs.filter(r => r.counts) });
     const runs = here.runs || [], times = [g.time, ...runs.map(r => r.time)].filter(Boolean);
     guest = { ...g, time: times.length ? Math.min(...times) : 0, points: Math.max(g.points || 0, ...runs.map(r => r.points)), candles: here.candles || 0 };
+    Polder.turn(!!store.get(polderKey()));
     store.set('last', guest.name);
     Game.guestName = guest.name;
     setOutfit(draft()?.goingAs || guest.rsvp?.goingAs || guest.goingAs || '');
@@ -520,7 +559,7 @@
   });
   $('nameForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const name = $('name').value.trim(), btn = $('nameForm').querySelector('.go');
+    const name = Emojis.strip($('name').value) || $('name').value.trim(), btn = $('nameForm').querySelector('.go');
     if (!name) return;
     $('nameError').textContent = ''; closeNames();
     const host = plain(name) === plain(PARTY.host); // always gets in, on the list or not
@@ -556,8 +595,8 @@
     $('rsvpWhen').lastElementChild.textContent = `${PARTY.when}${PARTY.time ? ', ' + PARTY.time : ''}. ${PARTY.where}`;
     if (outfit.trim()) d.goingAs = outfit; // fresh from the dressing room
     $('hello').textContent = `Hi ${guest.name}!`;
-    $('status').textContent = !r ? '' : r.coming === 'yes' ? `You're in${r.goingAs ? ` as ${r.goingAs}` : ''}! New plan? Change it below.` : "You can't make it, and that's okay. Plans changed? Change it below.";
-    $('reply').textContent = guest.reply ? `${PARTY.host}: ${guest.reply}` : '';
+    $('status').textContent = !r ? '' : r.coming === 'yes' ? `You're in${r.goingAs ? ` as ${Emojis.tidy(r.goingAs)}` : ''}! New plan? Change it below.` : "You can't make it, and that's okay. Plans changed? Change it below.";
+    $('reply').textContent = guest.reply ? `${PARTY.host}: ${Emojis.tidy(guest.reply)}` : '';
     document.querySelectorAll('input[name=coming]').forEach(i => { i.checked = i.value === d.coming; });
     fields.forEach(f => { $(f).value = d[f] || ''; });
     $('ifYes').hidden = d.coming !== 'yes'; $('sendError').textContent = '';
@@ -600,8 +639,8 @@
     head = top;
     $('homeIcon').replaceChildren(icon(top.icon)); $('homeTitle').textContent = top.title; $('homeText').textContent = top.text || '';
     stats('homeStats', top.stats || []);
-    $('homeReply').textContent = guest.reply ? `${PARTY.host}: ${guest.reply}` : '';
-    $('myOutfit').textContent = outfit.trim() || 'No clue yet';
+    $('homeReply').textContent = guest.reply ? `${PARTY.host}: ${Emojis.tidy(guest.reply)}` : '';
+    $('myOutfit').textContent = Emojis.tidy(outfit) || 'No clue yet';
     $('myRsvp').textContent = !guest.rsvp ? 'Not yet' : guest.rsvp.coming === 'yes' ? "I'm in" : "I can't";
     // the big button is the RSVP until there is one
     const answered = guest.host || !!guest.rsvp;
