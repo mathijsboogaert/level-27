@@ -576,19 +576,19 @@ function person(costume, frame, x, y, flip) {
 function shadowText(text, x, y, color, size) { pixelText(ctx, text, x + size, y + size, '#24102f', size); pixelText(ctx, text, x, y, color, size); }
 
 const DIGITS = { 2: ['1111', '0011', '0011', '1111', '1100', '1100', '1111'], 7: ['1111', '1111', '0011', '0011', '0110', '0110', '0110'] };
-const bigCake = (() => { // the 27 on the title screen: cake sponge, icing and candles
+const bigCake = (() => { // the 27 on the title screen: chocolate cake, chocolate icing, cream. No fruit, not even strawberry
   const u = 11, cv = makeCanvas(u * 9 + 2, u * 7 + 2), c = cv.getContext('2d');
   [...String(PARTY.age)].forEach((d, n) => {
     const g = DIGITS[d] || DIGITS[2], ox = 1 + n * u * 5, on = (i, j) => g[j]?.[i] === '1';
     for (let j = 0; j < 7; j++) for (let i = 0; i < 4; i++) if (on(i, j)) rect(c, '#24102f', ox + i * u - 1, j * u, u + 2, u + 2);
     for (let j = 0; j < 7; j++) for (let i = 0; i < 4; i++) if (on(i, j)) {
       const x = ox + i * u, y = 1 + j * u;
-      rect(c, '#e8ae6a', x, y, u, u); rect(c, '#fff0d0', x, y + 5, u, 2); rect(c, '#e3c48f', x, y + 7, u, 1); rect(c, '#c98a4b', x, y + 10, u, 1);
-      for (const [a, b] of [[2, 2], [6, 3], [8, 9], [4, 9]]) rect(c, '#c98a4b', x + a, y + b, 1, 1);
-      if (!on(i - 1, j)) rect(c, '#f8cf94', x, y, 1, u); if (!on(i + 1, j)) { rect(c, '#c98a4b', x + u - 2, y, 2, u); rect(c, '#e3c48f', x + u - 2, y + 5, 2, 2); }
+      rect(c, '#8f5230', x, y, u, u); rect(c, '#fff0d0', x, y + 5, u, 2); rect(c, '#e3c48f', x, y + 7, u, 1); rect(c, '#6b3a21', x, y + 10, u, 1);
+      for (const [a, b] of [[2, 2], [6, 3], [8, 9], [4, 9]]) rect(c, '#6b3a21', x + a, y + b, 1, 1);
+      if (!on(i - 1, j)) rect(c, '#b87647', x, y, 1, u); if (!on(i + 1, j)) { rect(c, '#6b3a21', x + u - 2, y, 2, u); rect(c, '#e3c48f', x + u - 2, y + 5, 2, 2); }
       if (!on(i, j - 1)) {
-        rect(c, '#ff8fb8', x, y, u, 5); rect(c, '#ffd0e2', x, y, u, 1);
-        for (const [a, w, h] of [[0, 3, 2 + i % 2 * 3], [4, 3, 4 - i % 2 * 2], [8, 3, 1 + (i + j) % 3]]) { rect(c, '#ff8fb8', x + a, y + 5, w, h); rect(c, '#e0608f', x + a, y + 5 + h, w, 1); rect(c, '#ffd0e2', x + a, y + 3, 1, h); }
+        rect(c, '#54291b', x, y, u, 5); rect(c, '#a0654a', x, y, u, 1);
+        for (const [a, w, h] of [[0, 3, 2 + i % 2 * 3], [4, 3, 4 - i % 2 * 2], [8, 3, 1 + (i + j) % 3]]) { rect(c, '#54291b', x + a, y + 5, w, h); rect(c, '#36170f', x + a, y + 5 + h, w, 1); rect(c, '#a0654a', x + a, y + 3, 1, h); }
         rect(c, '#ffffff', x + 1, y + 2, 2, 1); rect(c, '#58d0e0', x + 5, y + 3, 2, 1); rect(c, '#ffd23f', x + 8, y + 2, 1, 2);
       }
     }
@@ -705,11 +705,11 @@ function drawParty(oy) {
   rect(ctx, '#24102f', cx - 14, base - 7, cw + 28, 5); rect(ctx, '#ffffff', cx - 13, base - 6, cw + 26, 1); rect(ctx, '#c9d3dc', cx - 13, base - 5, cw + 26, 2); rect(ctx, '#24102f', cx + 20, base - 3, cw - 40, 3); rect(ctx, '#7f8b99', cx + 21, base - 3, cw - 42, 3);
   for (const [dx, w, y, h] of [[-6, cw + 12, 32, 26], [0, cw, 56, 25]]) {
     const x = cx + dx, top = base - y;
-    rect(ctx, '#24102f', x - 1, top - 1, w + 2, h + 1); rect(ctx, '#e8ae6a', x, top, w, h); rect(ctx, '#f8cf94', x, top, 2, h); rect(ctx, '#c98a4b', x + w - 5, top, 5, h);
-    for (let i = 4; i < w - 6; i += 7) rect(ctx, '#c98a4b', x + i, top + 14 + i % 3 * 4, 1, 1);
-    rect(ctx, '#fff0d0', x, top + 17, w, 3); rect(ctx, '#e3c48f', x, top + 20, w, 1); rect(ctx, '#e5344e', x, top + 16, w, 1);
-    rect(ctx, '#ff8fb8', x, top, w, 8); rect(ctx, '#ffd0e2', x, top, w, 2);
-    for (let i = 0; i < w - 4; i += 8) { const d = 2 + (i * 5 + dx) % 5; rect(ctx, '#ff8fb8', x + i, top + 8, 5, d); rect(ctx, '#e0608f', x + i, top + 8 + d, 5, 1); rect(ctx, '#e0608f', x + i + 5, top + 7, 3, 1); rect(ctx, '#ffd0e2', x + i + 1, top + 5, 1, d + 1); rect(ctx, bulbs[(i >> 3) % 4], x + i + 3, top + 3 + i % 3, 2, 1); }
+    rect(ctx, '#24102f', x - 1, top - 1, w + 2, h + 1); rect(ctx, '#8f5230', x, top, w, h); rect(ctx, '#b87647', x, top, 2, h); rect(ctx, '#6b3a21', x + w - 5, top, 5, h);
+    for (let i = 4; i < w - 6; i += 7) rect(ctx, '#6b3a21', x + i, top + 14 + i % 3 * 4, 1, 1);
+    rect(ctx, '#fff0d0', x, top + 17, w, 3); rect(ctx, '#e3c48f', x, top + 20, w, 1); rect(ctx, '#54291b', x, top + 16, w, 1);
+    rect(ctx, '#54291b', x, top, w, 8); rect(ctx, '#a0654a', x, top, w, 2);
+    for (let i = 0; i < w - 4; i += 8) { const d = 2 + (i * 5 + dx) % 5; rect(ctx, '#54291b', x + i, top + 8, 5, d); rect(ctx, '#36170f', x + i, top + 8 + d, 5, 1); rect(ctx, '#36170f', x + i + 5, top + 7, 3, 1); rect(ctx, '#a0654a', x + i + 1, top + 5, 1, d + 1); rect(ctx, bulbs[(i >> 3) % 4], x + i + 3, top + 3 + i % 3, 2, 1); }
   }
   ctx.globalAlpha = 0.6; for (let i = 0; i < Math.min(27, Game.candles); i += 4) ctx.drawImage(sprites.warm, cx - 3 + i * 3, base - 82); ctx.globalAlpha = 1;
   for (let i = 0; i < 27; i++) {

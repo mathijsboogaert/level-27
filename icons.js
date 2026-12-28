@@ -29,7 +29,7 @@ const ICONS = (() => {
     bomb: ['oooooooooo', 'oLLLGLLGLo', 'oLooLLooLo', 'oLooLLooLo', 'oGLLooLGLo', 'oLooooooLo', 'oLooooooGo', 'oLooLGooLo', 'oGLLGLLLLo', 'oooooooooo'], // the head of Mathijs's exploding enemy
     ghost: ['....oooo', '..ooOOOOoo', '.oOOOOOOOOo', '.oOWWOOWWOo', 'oOOWCOOWCOOo', 'oOOOOOOOOOOo', 'oOOOOOOOOOOo', 'oOOOOOOOOOOo', 'oOOoOOOOoOOo', '.oo.oooo.oo'],
     gift: ['..ooo.ooo', '.oyYYoYYyo', 'ooooYYYoooo', 'oaRRoYoRRro', 'oaRRoYoRRro', 'ooooooooooo', '.oaRoYoRro', '.oaRoYoRro', '.oaRoYoRro', '.oRroyorro', '.ooooooooo'],
-    cake: ['...o....o', '..oYo..oYo', '..oOo..oOo', '..oMo..oCo', '.oooooooooo', 'oMMMMMMMMMMo', 'oWMWWMMWMWMo', 'oWWWWWWWWWSo', 'oBBBBBBBBBBo', 'obbbbbbbbbBo', '.oooooooooo'],
+    cake: ['...o....o', '..oYo..oYo', '..oOo..oOo', '..oMo..oCo', '.oooooooooo', 'okkkkkkkkkko', 'okkBkkkBkBko', 'oBkBBkBBBBBo', 'owwwwwwwwwdo', 'oBBBBBBBBBBo', '.oooooooooo'],
     scroll: ['.o........o', 'oboooooooobo', 'obwwwwwwwwbo', 'obwRRRRRRwbo', 'obwwwwwwwwbo', 'obwBBBBBBwbo', 'obwwwwwwwwbo', 'obwBBBBwwwbo', 'obddddddddbo', 'oboooooooobo', '.o........o'],
     disco: ['....ooooo', '..ooWWSCSoo', '.oWWDSWDCSDo', '.oWWDSSDMSDo', 'oDDDDDDDDDDDo', 'oWSDCWDSSDSDo', 'oWCDSSDWMDDDo', 'oDDDDDDDDDDDo', 'oSSDMSDSCDDDo', '.oSDSCDDSDDo', '.oDDDDDDDDDo', '..ooDSDDDoo', '....ooooo'],
     snake: ['...oooo', '..oLGGgo', '.oLGGGGGo', 'oLWoGGWoGo', 'oGWoGGWoGo', 'oGGGGGGGgo', '.oGoooogo', '..oggrgo', '...ooroo', '....oro', '....r.r'],

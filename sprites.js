@@ -1,7 +1,7 @@
 // Pixel art as text: every letter is a colour, '.' is see-through.
 const PAL = { o:'#24102f', W:'#ffffff', K:'#33263d', R:'#e5344e', Y:'#ffd23f', O:'#f08a24', G:'#3fae5a', g:'#24793f',
   P:'#7a3fc0', V:'#a56be8', M:'#ff6fa3', S:'#c9d3dc', D:'#7f8b99', B:'#9a5a2c', b:'#c98a4b', C:'#58d0e0', w:'#fff0d0', d:'#e3c48f',
-  m:'#c93f7c', r:'#a81c3c', a:'#ff8a94', y:'#d98f1c', n:'#4a2560', e:'#d9cfe6', L:'#8fdc7c' };
+  m:'#c93f7c', r:'#a81c3c', a:'#ff8a94', y:'#d98f1c', n:'#4a2560', e:'#d9cfe6', L:'#8fdc7c', k:'#54291b' };
 
 // ---- the player: Mathijs's own drawing, facing right ----
 const ME = { ...PAL, o: '#000000', s: '#fad7d7', t: '#484496', p: '#87530b', g: '#6e6765', h: '#e0d89f', Y: '#ffbb00', m: '#cc8a76' };
