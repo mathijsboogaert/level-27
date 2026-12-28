@@ -82,11 +82,23 @@
     document.querySelectorAll('.page').forEach(more);
     snap(document.querySelector('.panel:not([hidden])')); document.querySelectorAll('#title h1, #title button').forEach(snap);
   }
-  // keep bottom panels above the on-screen keyboard
-  self.visualViewport?.addEventListener('resize', () => {
-    const v = visualViewport, covered = pageBox().height - v.height * v.scale;
-    document.documentElement.style.setProperty('--keyboard', (covered > 80 ? Math.round(covered) : 0) + 'px'); measure();
-  });
+  // While someone types, the panel sits in the part of the page the on-screen keyboard leaves free.
+  // Phones also slide the page up by themselves (offsetTop), so only make up for what's still covered
+  function keyboard() {
+    const v = visualViewport, root = document.documentElement, covered = pageBox().height - v.height * v.scale, open = covered > 80;
+    root.classList.toggle('keyboard', open);
+    root.style.setProperty('--keyboard', (open ? Math.max(0, Math.round(covered - v.offsetTop)) : 0) + 'px');
+    root.style.setProperty('--seen', Math.floor(v.height) + 'px');
+    measure();
+    const field = document.activeElement, panel = open && field.matches('input, textarea') && field.closest('.panel');
+    if (!panel) return;
+    const f = field.getBoundingClientRect(), p = panel.getBoundingClientRect(), room = 16 * Game.px; // room for the label above it
+    const row = [...panel.querySelectorAll('.row, .go')].find(e => getComputedStyle(e).position === 'sticky'), end = row ? row.getBoundingClientRect().top : p.bottom; // buttons that stay in view
+    if (f.top - room < p.top) panel.scrollTop -= p.top - f.top + room;
+    else if (f.bottom + room / 4 > end) panel.scrollTop += f.bottom + room / 4 - end;
+  }
+  if (self.visualViewport) for (const e of ['resize', 'scroll']) visualViewport.addEventListener(e, keyboard);
+  if (self.visualViewport) document.addEventListener('focusin', () => requestAnimationFrame(keyboard)); // on to the next field
   addEventListener('resize', measure);
   document.fonts?.ready.then(measure);
 
@@ -491,7 +503,7 @@
     if (!match.length || (match.length === 1 && plain(match[0]) === plain(typed))) return closeNames();
     $('names').replaceChildren(...match.map((n, i) => { const li = Object.assign(el('li', n), { id: 'name' + i }); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false'); return li; }));
     $('names').hidden = false; $('name').setAttribute('aria-expanded', 'true'); $('name').removeAttribute('aria-activedescendant');
-    $('names').style.setProperty('--room', Math.max(60, $('name').getBoundingClientRect().top - 4 * Game.px) + 'px');
+    $('names').style.setProperty('--room', Math.max(60, $('name').getBoundingClientRect().top - (self.visualViewport?.offsetTop || 0) - 4 * Game.px) + 'px');
   }
   $('name').addEventListener('input', suggest);
   $('name').addEventListener('blur', closeNames);
