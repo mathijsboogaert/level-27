@@ -215,6 +215,7 @@
     guest.candles = Math.max(guest.candles || 0, Game.candles);
     const old = store.get(scoreKey()) || {}, better = !before || time < before || Game.points > (pointsBefore || 0);
     const run = { time, points: Game.points, ticks: Game.ticks, candles: [...Game.taken], secrets: [...Secrets.found], path: Fun.rec, ...(guest.host && { counts: !guest.solo }) };
+    if (!missed && !isMe()) { unlockMe(); shareUnlocks(); }
     store.set(scoreKey(), { ...old, candles: guest.candles, wear: true, runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
     home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
       text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') + (fresh ? ' Your dressing room has something new.' : '') });
@@ -249,14 +250,7 @@
     const span = $('toast').lastChild, r = document.createRange(); r.selectNodeContents(span); span.style.width = Math.ceil(r.getBoundingClientRect().width / Game.px) * Game.px + 'px';
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
   }
-  Game.onCandle = () => { count(); if (Game.candles === 27) allCandles(); };
-  // all 27 in one run: from then on they can play as themselves
-  function allCandles() {
-    const own = costumeOf(outfit), head = theirHead(guest.head), news = !isMe();
-    if (news) { unlockMe(); shareUnlocks(); }
-    if (!news || !(own || head)) return toast('All 27! Now run to the party!', 'cake');
-    fresh = true; toast('All 27! Unlocked: you!', portrait(`me:${own?.id || ''}:${head} bald duck`), 4500);
-  }
+  Game.onCandle = () => { count(); if (Game.candles === 27) toast('All 27! Now run to the party!', 'cake'); };
   function lives() {
     $('lives').replaceChildren(...Array.from({ length: Game.lives }, () => { const c = makeCanvas(11, 10); paint(c.getContext('2d'), HEART, 0, 0); return Polder.recolor(c); }));
     $('lives').setAttribute('aria-label', `${Game.lives} lives`);
@@ -430,8 +424,9 @@
     if (!me.unlocked || all.every(id => me.unlocked.includes(id))) return;
     try { const r = await ask({ action: 'unlock', name: me.name, unlocked: all }); if (r.ok) me.unlocked = r.unlocked; } catch {} // next time then
   }
-  // 'candles' between the secrets: they had all 27 in one run, so their own character is theirs. Until then everyone is the Birthday Boy
-  const isMe = () => kit().includes('candles');
+  // 'candles' between the secrets: they reached the party with all 27, so their own character is theirs. Until then everyone is the Birthday Boy,
+  // next to a question mark
+  const isMe = () => kit().includes('candles'), drawn = () => costumeOf(outfit) || theirHead(guest.head);
   function unlockMe() {
     store.set(setsKey(), [...kit(), 'candles']);
     if (store.get(lookKey())) store.set(lookKey(), { ...store.get(lookKey()), who: '' }); // theirs goes first in the dressing room
@@ -451,7 +446,10 @@
   // the same in three words, for the guest list: 'me cake rainbow'. 'any' is who picked before theirs was drawn
   const lookText = () => { const look = store.get(lookKey()); return `${isMe() ? look?.who || 'any' : 'boy'} ${mine('hat', look)} ${mine('shirt', look)}`; };
   const lookFrom = text => { const [who, hat, shirt] = /^\w+ \w+ \w+$/.test(text) ? text.split(' ') : ['any', 'bald', 'duck']; return { who, hat, shirt }; };
-  const wearLook = () => { Game.costume = lookOf(store.get(lookKey())); };
+  const wearLook = () => {
+    Game.costume = lookOf(store.get(lookKey()));
+    Game.me = isMe() && drawn() ? dressed({ who: '', hat: 'bald', shirt: 'duck' }, costumeOf(outfit) || {}, guest.head) : ''; // who dances next to the cake
+  };
   const picked = name => document.querySelector(`#boothForm input[name=${name}]:checked`)?.value;
   // small pictures to pick from: a hat without a head, a shirt without a body
   const trimmed = (w, h, draw) => { const cv = makeCanvas(w, h); draw(cv.getContext('2d')); return cv; };
@@ -500,7 +498,7 @@
     if (closed) { const c = $('meBig').getContext('2d'); c.fillStyle = '#ffffff'; ['.##.', '#..#', '...#', '..#.', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((p, x) => { if (p === '#') c.fillRect(31 + x * 4, 34 + y * 4, 4, 4); })); }
     $('meName').textContent = soon ? 'Coming Soon' : closed ? '27 candles' : 'You';
     $('wardrobe').hidden = who === 'me' && closed; $('meNote').hidden = !(who === 'me' && closed);
-    $('meNote').textContent = soon ? 'Your own character is still being drawn. Until then you play as the Birthday Boy.' : 'Get all 27 candles in one run to unlock yourself. Until then you play as the Birthday Boy.';
+    $('meNote').textContent = soon ? 'Your own character is still being drawn. Until then you play as the Birthday Boy.' : !changing && Game.candles === 27 ? 'You got all 27! Now run to the party.' : 'Get all 27 candles in one run to unlock yourself. Until then you play as the Birthday Boy.';
     if (changing) Game.costume = lookOf({ who, hat, shirt }, theirs);
     measure();
   }
@@ -696,6 +694,18 @@
     wearLook();
     Sound.unlock(); if (Game.mode !== 'party') Sound.music('birthday');
     show('home', 'party'); board();
+    if (Game.me && !store.get(metKey())) meet();
+  }
+  // the first time their own character is there, it jumps out of the cake. The panel waits for that
+  const metKey = () => 'met:' + plain(guest.name);
+  function meet() {
+    store.set(metKey(), true); $('homeText').textContent = head.text = "Surprise, that's you! You're in the dressing room now too.";
+    if (reducedMotion) return;
+    const me = guest, later = (ticks, f) => setTimeout(() => { if (guest === me && Game.mode === 'party') f(); }, ticks * 1000 / 60);
+    $('home').classList.add('wait'); Game.pop = Game.time;
+    for (const t of [16, 34, 52]) later(t, () => Sound.play('bump'));
+    later(POP.out, () => Sound.play('win'));
+    setTimeout(() => { $('home').classList.remove('wait'); Game.pop = null; if (!$('home').hidden) $('home').querySelector('h2').focus({ preventScroll: true }); }, POP.done * 1000 / 60);
   }
   $('goOutfit').addEventListener('click', () => booth(true));
   $('goRsvp').addEventListener('click', rsvp);

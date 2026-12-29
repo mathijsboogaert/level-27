@@ -50,7 +50,7 @@ const SKIES = [ // the walk runs from late afternoon into the night
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Game = {
   // title, play, scroll (grabbed it), booth (in the dressing room), door, party, over
-  mode: 'title', costume: 'boy bald duck', sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0,
+  mode: 'title', costume: 'boy bald duck', me: '', pop: null, sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0,
   onCandle() {}, onDisco() {}, onSplit() {}, onScroll() {}, onMissed() {}, onNearBooth() {}, onBooth() {}, onDoor() {}, onFall() {}, onSnake() {}, onLadder() {}, onDuck() {}, onBridge() {}, onBoom() {}, onBoo() {}, onRent() {}, onSecret() {}, onPawn() {}, onDie() {}, onLives() {}, onOver() {},
 };
 
@@ -746,6 +746,28 @@ function danceFloor(phase, base, mid) {
   return floors[phase] = cv;
 }
 const discoBall = toSprite(Array.from({ length: 29 }, (_, y) => Array.from({ length: 29 }, (_, x) => { const d = Math.hypot(x - 14, y - 14); return d > 14.4 ? '.' : d > 13.3 ? 'o' : x % 4 === 2 || y % 4 === 2 ? 'D' : 'WSCMSWVS'[((x >> 2) * 3 + (y >> 2) * 5) % 8 + 0]; }).join('')), 29, 29);
+// Their own character jumps out of the cake: first the cake shakes, then up through the top and down next to it.
+// Game.pop counts the ticks, POP is when what happens
+const POP = { out: 70, land: 130, done: 260 };
+function popOut(mid, base, gap) {
+  if (Game.pop === null) return null;
+  const t = Game.time - Game.pop;
+  if (t < POP.out) return { x: mid, y: base - 22, shake: t > 16 && t >> 2 & 1 ? 1 : 0 };
+  if (t >= POP.land) return null;
+  const u = (t - POP.out) / (POP.land - POP.out), high = Math.min(92, base - 40);
+  return { x: mid + gap * u, y: base - 22 * (1 - u) - 4 * high * u * (1 - u), shake: 0, front: u > 0.22 };
+}
+// without the panel there's room to see it all. After the landing the view goes up to where the panel comes in
+function partyLift() {
+  if (Game.pop === null || Game.mode !== 'party') return Game.lift;
+  const low = Math.min(Game.lift, Math.round(VH * 0.3)), u = Math.max(0, Math.min(1, (Game.time - Game.pop - POP.done + 30) / 28));
+  return Math.round(low + (Game.lift - low) * u * u * (3 - 2 * u));
+}
+function crumbs(mid, base) { // what flies off the cake when they come out
+  const t = Game.time - Game.pop - POP.out;
+  if (Game.pop === null || t < 0 || t > 90) return;
+  for (let i = 0; i < 44; i++) rect(ctx, i % 3 ? bulbs[i % 4] : ['#54291b', '#b87647', '#fff0d0'][i % 9 / 3], Math.round(mid + (i * 17 % 60 - 30) + Math.cos(i * 2.4) * t * (0.5 + i % 5 * 0.25)), Math.round(base - 60 - t * (1.6 + i % 6 * 0.4) + t * t * 0.045), i % 3 ? 3 : 2, 2);
+}
 function drawParty(oy) {
   const base = oy + GROUND * T, mid = Math.round(VW / 2), t = Game.time, still = reducedMotion;
   backdrop(1, 900, oy);
@@ -755,8 +777,10 @@ function drawParty(oy) {
   rect(ctx, '#24102f', mid - 1, 0, 2, by + 1); ctx.drawImage(discoBall, mid - 15, by);
   if (still || t >> 4 & 1) star(mid - 6, by + 8, 3); else star(mid + 5, by + 5, 2);
   lights(0, VW + 80, base - 142, 0); lights(40, VW + 80, base - 122, 0);
+  const gap = Math.min(78, mid - 20), pop = Game.me ? popOut(mid, base, gap) : null;
+  if (pop && !pop.front) person(Game.me, 'jump', pop.x, pop.y); // still behind the cake
   // cake: one lit candle for every candle you picked up
-  const cw = 92, cx = mid - cw / 2;
+  const cw = 92, cx = mid - cw / 2 + (pop ? pop.shake : 0);
   rect(ctx, '#24102f', cx - 14, base - 7, cw + 28, 5); rect(ctx, '#ffffff', cx - 13, base - 6, cw + 26, 1); rect(ctx, '#c9d3dc', cx - 13, base - 5, cw + 26, 2); rect(ctx, '#24102f', cx + 20, base - 3, cw - 40, 3); rect(ctx, '#7f8b99', cx + 21, base - 3, cw - 42, 3);
   for (const [dx, w, y, h] of [[-6, cw + 12, 32, 26], [0, cw, 56, 25]]) {
     const x = cx + dx, top = base - y;
@@ -772,19 +796,24 @@ function drawParty(oy) {
     rect(ctx, i % 2 ? '#58d0e0' : '#ffffff', x, base - 57 - h, 2, h); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 54 - h, 2, 1); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 60, 2, 1);
     if (i < Game.candles) flame(x, base - 57 - h, i);
   }
-  const hop = n => reducedMotion ? 0 : Math.abs(Math.sin(t / 11 + n)) * 7, gap = Math.min(78, mid - 20);
+  const hop = n => reducedMotion ? 0 : Math.abs(Math.sin(t / 11 + n)) * 7;
   const moves = ['wave1', 'wave2', 'wave1', 'wave2', 'walk0', 'walk1', 'walk2', 'walk3'];
-  person(Game.costume, reducedMotion ? 'wave1' : moves[(t >> 4) % 8], mid - gap, base - hop(0), t >> 7 & 1 && !reducedMotion);
-  const sx = mid + gap - 4; // the guest's name on a sign, on the other side of the cake
-  rect(ctx, '#24102f', sx - 1, base - 22, 4, 22); rect(ctx, '#c98a4b', sx, base - 22, 1, 22); rect(ctx, '#9a5a2c', sx + 1, base - 22, 1, 22);
+  const step = reducedMotion ? 'wave1' : moves[(t >> 4) % 8], turn = t >> 7 & 1 && !reducedMotion, own = Game.costume.startsWith('me');
+  person(Game.me && own ? 'boy bald duck' : Game.costume, step, mid - gap, base - hop(0), turn);
+  // the guest's name on a sign, on the other side of the cake. High enough for their own character to dance under it
+  const sx = mid + gap - (Game.me ? 1 : 4), up = Game.me ? 34 : 0;
+  rect(ctx, '#24102f', sx - 1, base - 22 - up, 4, 22 + up); rect(ctx, '#c98a4b', sx, base - 22 - up, 1, 22 + up); rect(ctx, '#9a5a2c', sx + 1, base - 22 - up, 1, 22 + up);
   const label = Game.guestName ? signLines(Game.guestName, 40) : ['PARTY'], bw = Math.max(26, ...label.map(l => textWidth(l) + 8));
-  board(Math.round(Math.min(sx + 1 - bw / 2, VW - bw - 2)), base - 40, bw, 12 + textHeight(label), label);
+  board(Math.round(Math.min(sx + 1 - bw / 2, VW - bw - 2)), base - 40 - up, bw, 12 + textHeight(label), label);
   if (VW > 280) for (const [i, d] of [-122, 118, -152, 148].entries()) { const k = ['#e5344e', '#ffd23f', '#58d0e0', '#3fae5a'][i]; paint(ctx, PAWN, mid + d - 6, Math.round(base - 14 - hop(i)), { ...PAL, X: k, x: mix(k, '#24102f', 0.35), l: mix(k, '#ffffff', 0.45) }); }
+  if (pop?.front) person(Game.me, 'jump', pop.x, pop.y);
+  else if (Game.me && !pop) person(own ? Game.costume : Game.me, step, mid + gap, base - hop(0), !turn); // the same steps as the Birthday Boy, mirrored
+  crumbs(mid, base);
   if (!reducedMotion) for (let i = 0; i < 70; i++) { const turn = (t >> 3) + i & 1; rect(ctx, bulbs[i % 4], Math.round((i * 61 + Math.sin(t / 30 + i) * 8) % VW), Math.round((i * 37 + t * (0.4 + i % 5 * 0.12)) % VH), turn ? 3 : 1, turn ? 1 : 3); }
 }
 function draw() {
   // Game.lift: how much of the bottom a panel covers, so the cast stays in view
-  const oy = VH - ROWS * T - Math.max(Game.lift, Math.min(34, Math.max(0, Math.floor((VH - ROWS * T) / 2)))) + Math.round(soar); // soar: the view goes up with the duck
+  const oy = VH - ROWS * T - Math.max(partyLift(), Math.min(34, Math.max(0, Math.floor((VH - ROWS * T) / 2)))) + Math.round(soar); // soar: the view goes up with the duck
   Game.oy = oy;
   if (Game.mode === 'party') return drawParty(oy);
   if (Game.mode === 'title') cam = 0;

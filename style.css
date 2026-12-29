@@ -268,6 +268,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 #booth fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #players { display: grid; grid-template-columns: 1fr 1fr; gap: calc(4 * var(--px)); margin-bottom: calc(5 * var(--px)) !important; }
+#home.wait { visibility: hidden; }
 #players label, .picks label { position: relative; margin: 0; cursor: pointer; }
 #players span, .picks span { display: grid; justify-items: center; align-items: center; background: #38194a; box-shadow: inset 0 calc(-1 * var(--px)) #6b4a80; }
 #players span { padding: calc(4 * var(--px)) 0 calc(5 * var(--px)); gap: calc(4 * var(--px)); }
