@@ -241,7 +241,7 @@ const HEADS = [
     '....oooooooo....'] },
   { id: 'buzz', colors: { H: '#c4a27a', l: '#d3b48e', B: '#8a6845', C: '#a5825e', b: '#8a6a48', T: '#e3aea6', i: '#6d8ea3', u: '#b5605a', n: '#eab4ae' }, at: [-1, 0], rows: ['.....oooooo.....', '...ooHlHHlHoo...', '..oHlHHlHHlHHo..', '.oHHHssssssHHHo.', '.oHHbbssssbbHHo.', '.oHHssssssssHHo.', 'oTsHsossssosHsTo', 'ossHsissssisHsso', '.oCCsssnnsssCCo.', '.oBCssBBBBssCBo.', '.oBBCBuBBuBCBBo.', '.oCBBBCuuBBBBCo.', '..oBBCBBBCBBBo..', '...oooooooooo...'] },
   { id: 'billow', colors: { H: '#3a2725', l: '#5f403a', D: '#241716', R: '#75453a', b: '#3a2725', S: '#cfd6dc', i: '#6c8492', u: '#c4605c', q: '#f3b4ae', n: '#eab4ae' }, at: [-3, -2], rows: ['......oooooooo......', '....ooHHlHHlHHoo....', '...oHHlHHDDHHlHHo...', '..oHHlHDDssDDHlHHo..', '..oHlHDDssssDDHlHo..', '..oHlDDssssssDDlHo..', '..oHlDbbssssbbDlHo..', '..oHlDssssssssDlHo..', '..oHlDsossssosDlHo..', '..oHHDsissssisDHHo..', '.oHlHssssnnssssHlHo.', '.oHlHqqssssssqqHlHo.', '.oHHHSssussussSHHHo.', 'oHlHHSsssuusssSHHlHo', 'oHlHHHssssssssHHHlHo', '.oHlHHooooooooHHlHo.', '.oHHlHo......oHlHHo.', 'oRHlHo........oHlHRo', 'oRRHo..........oHRRo', '.oRHRo........oRHRo.', '..ooo..........ooo..'] },
-  { id: 'honey', colors: { H: '#967046', l: '#bd9662', D: '#694c30', b: '#7d5d3c', g: '#6e3a38', i: '#6b8ba0', u: '#c4605c', q: '#f0a8a2' }, at: [-2, -2], rows: [
+  { id: 'band', colors: { H: '#967046', l: '#bd9662', D: '#694c30', b: '#7d5d3c', g: '#6e3a38', i: '#6b8ba0', u: '#c4605c', q: '#f0a8a2' }, at: [-2, -2], rows: [
     '......oooooo......',
     '....ooHlHHHHoo....',
     '...oHlHHDHHlHHo...',
