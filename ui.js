@@ -35,6 +35,7 @@
   // ---- screens ----
   const panels = ['title', 'scroll', 'menu', 'over', 'booth', 'who', 'rsvp', 'home', 'rent'];
   function show(panel, mode) {
+    undock();
     panels.forEach(p => { $(p).hidden = p !== panel; });
     Game.mode = mode; document.body.dataset.mode = mode;
     $('hud').hidden = mode !== 'play' && mode !== 'rent'; // the clock stays in view, standing still
@@ -84,27 +85,66 @@
     // too much to say to keep the cake in view: then the whole screen is for the panel
     if (!h.hidden && h.scrollHeight > h.clientHeight + 1) h.classList.add('tight');
     const p = Game.mode !== 'rent' && document.querySelector('.panel.low:not([hidden]), .panel.clear:not([hidden])');
-    Game.lift = p ? Math.ceil((pageBox().height - p.getBoundingClientRect().top) / Game.px) - (p.classList.contains('clear') ? 24 : 26) : 0;
+    // the world stays where it is while someone types
+    if (!docked && glide?.playState !== 'running') Game.lift = p ? Math.ceil((pageBox().height - p.getBoundingClientRect().top) / Game.px) - (p.classList.contains('clear') ? 24 : 26) : 0;
     document.querySelectorAll('.page').forEach(more);
     snap(document.querySelector('.panel:not([hidden])')); snap($('homeTitle')); document.querySelectorAll('#title h1, #title button').forEach(snap);
   }
-  // While someone types, the panel sits in the part of the page the on-screen keyboard leaves free.
-  // Phones also slide the page up by themselves (offsetTop), so only make up for what's still covered
-  function keyboard() {
-    const v = visualViewport, root = document.documentElement, covered = pageBox().height - v.height * v.scale, open = covered > 80;
-    root.classList.toggle('keyboard', open);
-    root.style.setProperty('--keyboard', (open ? Math.max(0, Math.round(covered - v.offsetTop)) : 0) + 'px');
-    root.style.setProperty('--seen', Math.floor(v.height) + 'px');
-    measure();
-    const field = document.activeElement, panel = open && field.matches('input, textarea') && field.closest('.panel');
-    if (!panel) return;
+  // While someone types. An iPhone slides the whole page up by itself, so that the field stays in view, and tells us late:
+  // first that the keyboard is there, and only when the slide is over how far it went. Moving the panel in between makes it jump.
+  // So wait for the slide to end, and only then close the last bit between the panel and the keyboard, if there's anything left to do
+  let docked = false, settle = 0, glide = null;
+  const isField = e => !!e?.matches?.('input:not([type=radio]), textarea');
+  const covered = () => pageBox().height - visualViewport.height * visualViewport.scale; // by the keyboard, in css pixels
+  function undock() {
+    clearTimeout(settle); glide?.cancel(); glide = null;
+    docked = false; document.documentElement.classList.remove('keyboard'); document.documentElement.style.setProperty('--keyboard', '0px');
+  }
+  // from where it was to where it is now, in one go
+  function glideFrom(panel, dy, duration) {
+    if (Math.abs(dy) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const at = getComputedStyle(panel).transform, rest = at === 'none' ? '' : at;
+    glide = panel.animate([{ transform: `translateY(${dy}px) ${rest}` }, { transform: rest || 'none' }], { duration, easing: 'ease-out' });
+  }
+  // scrolls the panel itself, no more than needed
+  function reveal(field, panel) {
     const f = field.getBoundingClientRect(), p = panel.getBoundingClientRect(), room = 16 * Game.px; // room for the label above it
     const row = [...panel.querySelectorAll('.row, .go')].find(e => getComputedStyle(e).position === 'sticky'), end = row ? row.getBoundingClientRect().top : p.bottom; // buttons that stay in view
     if (f.top - room < p.top) panel.scrollTop -= p.top - f.top + room;
     else if (f.bottom + room / 4 > end) panel.scrollTop += f.bottom + room / 4 - end;
   }
-  if (self.visualViewport) for (const e of ['resize', 'scroll']) visualViewport.addEventListener(e, keyboard);
-  if (self.visualViewport) document.addEventListener('focusin', () => requestAnimationFrame(keyboard)); // on to the next field
+  function dock() {
+    const v = visualViewport, root = document.documentElement, field = document.activeElement, panel = isField(field) && field.closest('.panel');
+    if (!panel || covered() <= 80) return;
+    const seen = Math.floor(v.height), top = v.offsetTop, rows = [...panel.querySelectorAll('.row, .go')], last = Math.max(0, ...rows.map(e => e.getBoundingClientRect().bottom));
+    if (!docked && panel.getBoundingClientRect().top >= top && last <= top + seen) return; // all in view already
+    const before = field.getBoundingClientRect().top;
+    glide?.cancel(); docked = true;
+    root.classList.add('keyboard');
+    root.style.setProperty('--keyboard', Math.max(0, Math.round(covered() - top)) + 'px');
+    root.style.setProperty('--seen', seen + 'px');
+    measure();
+    // a long panel gets shorter: scroll it so the field stays where it was, but always in view
+    panel.scrollTop += field.getBoundingClientRect().top - before;
+    reveal(field, panel);
+    glideFrom(panel, before - field.getBoundingClientRect().top, 180);
+  }
+  function keyboard(wait) {
+    clearTimeout(settle);
+    if (covered() > 80) { settle = setTimeout(dock, wait || (visualViewport.offsetTop > 1 ? 80 : 600)); return; } // still at 0: the slide may not be over yet
+    if (!docked) return;
+    const panel = document.querySelector('.panel:not([hidden])'), before = panel?.getBoundingClientRect().top;
+    undock(); measure();
+    if (panel) glideFrom(panel, before - panel.getBoundingClientRect().top, 300); // while the page slides back down
+  }
+  if (self.visualViewport) {
+    for (const e of ['resize', 'scroll']) visualViewport.addEventListener(e, () => keyboard());
+    document.addEventListener('focusin', e => {
+      if (!isField(e.target)) return;
+      if (docked && e.target.closest('.panel')) reveal(e.target, e.target.closest('.panel')); // on to the next field: in view right away, then the phone has nothing to slide
+      keyboard(600);
+    });
+  }
   addEventListener('resize', measure);
   document.fonts?.ready.then(measure);
 
