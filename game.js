@@ -82,6 +82,7 @@ function resize() {
   if (s < 1.5 * dpr) s = Math.max(s, Math.min(Math.ceil(1.5 * dpr), Math.floor(high / 150), Math.floor(wide / 187)));
   Game.px = Math.max(1, s) / dpr;
   document.documentElement.classList.toggle('wide', !tall && page.width / Game.px >= 320); // room for two columns
+  document.documentElement.classList.toggle('sky', page.height / Game.px >= 205); // room for the cake above the panel at home, with the title above that
   document.documentElement.style.setProperty('--px', Game.px + 'px');
   VW = Math.ceil(box.width / Game.px); VH = Math.ceil(box.height / Game.px);
   if (canvas.width !== VW || canvas.height !== VH) { canvas.width = VW; canvas.height = VH; } // a new size also empties it
@@ -774,37 +775,40 @@ function drawParty(oy) {
   ctx.drawImage(danceFloor(still ? 0 : (t >> 5) % 5, base, mid), 0, base);
   const by = Math.max(4, base - 196);
   for (let i = 0; i < 26; i++) { const a = i * 2.4 + (still ? 0 : t / 140), far = 30 + (i * 37) % 90; rect(ctx, bulbs[i % 4], Math.round(mid + Math.cos(a) * far), Math.round(by + 14 + Math.sin(a) * far * 0.7), 3, 2); } // spots of light
-  rect(ctx, '#24102f', mid - 1, 0, 2, by + 1); ctx.drawImage(discoBall, mid - 15, by);
-  if (still || t >> 4 & 1) star(mid - 6, by + 8, 3); else star(mid + 5, by + 5, 2);
+  if (by + 34 < base - 90) { // no room on a phone: the title hangs there
+    rect(ctx, '#24102f', mid - 1, 0, 2, by + 1); ctx.drawImage(discoBall, mid - 15, by);
+    if (still || t >> 4 & 1) star(mid - 6, by + 8, 3); else star(mid + 5, by + 5, 2);
+  }
   lights(0, VW + 80, base - 142, 0); lights(40, VW + 80, base - 122, 0);
   const gap = Math.min(78, mid - 20), pop = Game.me ? popOut(mid, base, gap) : null;
   if (pop && !pop.front) person(Game.me, 'jump', pop.x, pop.y); // still behind the cake
   // cake: one lit candle for every candle you picked up
-  const cw = 92, cx = mid - cw / 2 + (pop ? pop.shake : 0);
+  const cw = 92, cx = mid - cw / 2 + (pop ? pop.shake : 0), sunk = Game.pop === null ? 25 : Math.round(25 * Math.max(0, Math.min(1, (t - Game.pop - POP.done + 45) / 12)) ** 2); // the big cake is for jumping out of. After that the bottom layer sinks away
   rect(ctx, '#24102f', cx - 14, base - 7, cw + 28, 5); rect(ctx, '#ffffff', cx - 13, base - 6, cw + 26, 1); rect(ctx, '#c9d3dc', cx - 13, base - 5, cw + 26, 2); rect(ctx, '#24102f', cx + 20, base - 3, cw - 40, 3); rect(ctx, '#7f8b99', cx + 21, base - 3, cw - 42, 3);
-  for (const [dx, w, y, h] of [[-6, cw + 12, 32, 26], [0, cw, 56, 25]]) {
-    const x = cx + dx, top = base - y;
+  for (const [dx, w, y, h] of [[-6, cw + 12, 32, 26], [0, cw, 56, 25]].slice(sunk === 25 ? 1 : 0)) {
+    const x = cx + dx, top = base - y + sunk; if (dx) { ctx.save(); ctx.beginPath(); ctx.rect(x - 1, 0, w + 2, base - 6); ctx.clip(); }
     rect(ctx, '#24102f', x - 1, top - 1, w + 2, h + 1); rect(ctx, '#8f5230', x, top, w, h); rect(ctx, '#b87647', x, top, 2, h); rect(ctx, '#6b3a21', x + w - 5, top, 5, h);
     for (let i = 4; i < w - 6; i += 7) rect(ctx, '#6b3a21', x + i, top + 14 + i % 3 * 4, 1, 1);
     rect(ctx, '#fff0d0', x, top + 17, w, 3); rect(ctx, '#e3c48f', x, top + 20, w, 1); rect(ctx, '#54291b', x, top + 16, w, 1);
     rect(ctx, '#54291b', x, top, w, 8); rect(ctx, '#a0654a', x, top, w, 2);
     for (let i = 0; i < w - 4; i += 8) { const d = 2 + (i * 5 + dx) % 5; rect(ctx, '#54291b', x + i, top + 8, 5, d); rect(ctx, '#36170f', x + i, top + 8 + d, 5, 1); rect(ctx, '#36170f', x + i + 5, top + 7, 3, 1); rect(ctx, '#a0654a', x + i + 1, top + 5, 1, d + 1); rect(ctx, bulbs[(i >> 3) % 4], x + i + 3, top + 3 + i % 3, 2, 1); }
+    if (dx) ctx.restore();
   }
-  ctx.globalAlpha = 0.6; for (let i = 0; i < Math.min(27, Game.candles); i += 4) ctx.drawImage(sprites.warm, cx - 3 + i * 3, base - 82); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.6; for (let i = 0; i < Math.min(27, Game.candles); i += 4) ctx.drawImage(sprites.warm, cx - 3 + i * 3, base - 82 + sunk); ctx.globalAlpha = 1;
   for (let i = 0; i < 27; i++) {
     const x = cx + 7 + i * 3, h = 8 + i % 2 * 4;
-    rect(ctx, i % 2 ? '#58d0e0' : '#ffffff', x, base - 57 - h, 2, h); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 54 - h, 2, 1); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 60, 2, 1);
-    if (i < Game.candles) flame(x, base - 57 - h, i);
+    rect(ctx, i % 2 ? '#58d0e0' : '#ffffff', x, base - 57 + sunk - h, 2, h); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 54 + sunk - h, 2, 1); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 60 + sunk, 2, 1);
+    if (i < Game.candles) flame(x, base - 57 + sunk - h, i);
   }
   const hop = n => reducedMotion ? 0 : Math.abs(Math.sin(t / 11 + n)) * 7;
   const moves = ['wave1', 'wave2', 'wave1', 'wave2', 'walk0', 'walk1', 'walk2', 'walk3'];
   const step = reducedMotion ? 'wave1' : moves[(t >> 4) % 8], turn = t >> 7 & 1 && !reducedMotion, own = Game.costume.startsWith('me');
   person(Game.me && own ? 'boy bald duck' : Game.costume, step, mid - gap, base - hop(0), turn);
   // the guest's name on a sign, on the other side of the cake. High enough for their own character to dance under it
-  const sx = mid + gap - (Game.me ? 1 : 4), up = Game.me ? 34 : 0;
+  const sx = mid + gap - (Game.me ? 1 : 4), up = Game.me ? 17 : 0;
   rect(ctx, '#24102f', sx - 1, base - 22 - up, 4, 22 + up); rect(ctx, '#c98a4b', sx, base - 22 - up, 1, 22 + up); rect(ctx, '#9a5a2c', sx + 1, base - 22 - up, 1, 22 + up);
   const label = Game.guestName ? signLines(Game.guestName, 40) : ['PARTY'], bw = Math.max(26, ...label.map(l => textWidth(l) + 8));
-  board(Math.round(Math.min(sx + 1 - bw / 2, VW - bw - 2)), base - 40 - up, bw, 12 + textHeight(label), label);
+  board(Math.round(Math.min(sx + 1 - bw / 2, VW - bw - 2)), base - 40 - up - (up && textHeight(label) - textHeight(['A'])), bw, 12 + textHeight(label), label);
   if (VW > 280) for (const [i, d] of [-122, 118, -152, 148].entries()) { const k = ['#e5344e', '#ffd23f', '#58d0e0', '#3fae5a'][i]; paint(ctx, PAWN, mid + d - 6, Math.round(base - 14 - hop(i)), { ...PAL, X: k, x: mix(k, '#24102f', 0.35), l: mix(k, '#ffffff', 0.45) }); }
   if (pop?.front) person(Game.me, 'jump', pop.x, pop.y);
   else if (Game.me && !pop) person(own ? Game.costume : Game.me, step, mid + gap, base - hop(0), !turn); // the same steps as the Birthday Boy, mirrored

@@ -19,7 +19,7 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="stylesheet" href="emojis.css?v=69b3bcf1">
-<link rel="stylesheet" href="style.css?v=2d3f7042">
+<link rel="stylesheet" href="style.css?v=dda1cdfe">
 </head>
 <body data-mode="title">
 <main id="app">
@@ -151,12 +151,11 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 
 <!-- home: the main menu, also after a run, an answer, and when a player comes back -->
 <section id="home" class="panel low" hidden>
-  <h2 tabindex="-1" class="head"><span id="homeIcon" class="slot"></span><span id="homeTitle"></span></h2>
+  <h2 tabindex="-1" id="homeTitle"></h2>
   <div class="cols">
     <div>
       <p id="homeReply" class="box"></p>
-      <div id="homeStats" class="stats"></div>
-      <p id="homeText"></p>
+      <div class="run"><div id="homeStats" class="stats"></div><p id="homeText"></p></div>
       <p id="boardNote"></p>
     </div>
     <div id="list" tabindex="0" role="region" aria-label="Leaderboard">
@@ -180,7 +179,7 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <script src="extras.js?v=0e862723"></script>
 <script src="secrets.js?v=31f9e879"></script>
 <script src="polder.js?v=5d61521b"></script>
-<script src="game.js?v=f2d0d476"></script>
-<script src="ui.js?v=95d567b4"></script>
+<script src="game.js?v=0df0866c"></script>
+<script src="ui.js?v=5ac73cfc"></script>
 </body>
 </html>

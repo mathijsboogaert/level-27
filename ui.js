@@ -80,10 +80,13 @@
   document.querySelectorAll('.page').forEach(page => unrolled.observe(page));
   // panels along the bottom push the scene up instead of covering it. The rent leaves it where it is, you're in the middle of a run
   function measure() {
+    const h = $('home'); h.classList.remove('tight', 'tall'); if (!h.hidden && $('homeTitle').getBoundingClientRect().top < 0) h.classList.add('tall'); // a title of two lines
+    // too much to say to keep the cake in view: then the whole screen is for the panel
+    if (!h.hidden && h.scrollHeight > h.clientHeight + 1) h.classList.add('tight');
     const p = Game.mode !== 'rent' && document.querySelector('.panel.low:not([hidden]), .panel.clear:not([hidden])');
     Game.lift = p ? Math.ceil((pageBox().height - p.getBoundingClientRect().top) / Game.px) - (p.classList.contains('clear') ? 24 : 26) : 0;
     document.querySelectorAll('.page').forEach(more);
-    snap(document.querySelector('.panel:not([hidden])')); document.querySelectorAll('#title h1, #title button').forEach(snap);
+    snap(document.querySelector('.panel:not([hidden])')); snap($('homeTitle')); document.querySelectorAll('#title h1, #title button').forEach(snap);
   }
   // While someone types, the panel sits in the part of the page the on-screen keyboard leaves free.
   // Phones also slide the page up by themselves (offsetTop), so only make up for what's still covered
@@ -218,8 +221,8 @@
     const run = { time, points: Game.points, ticks: Game.ticks, candles: [...Game.taken], secrets: [...Secrets.found], path: Fun.rec, ...(guest.host && { counts: !guest.solo }) };
     if (!missed && !isMe()) { unlockMe(); shareUnlocks(); }
     store.set(scoreKey(), { ...old, candles: guest.candles, wear: true, runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
-    home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
-      text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') });
+    home({ title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
+      text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : '') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') });
   }
   setInterval(() => { if (Game.mode === 'play') { $('clock').textContent = clock(Game.ticks / 60).slice(0, -2); $('points').textContent = Game.points; } }, 100);
 
@@ -350,10 +353,10 @@
   }
   // Dress up, RSVP and Invite: the same keys in the same order. The last one is Options at home, and Home in the pause menu
   function navKeys() {
-    const r = guest.rsvp, suit = store.get(newKey());
+    const r = guest.rsvp, skin = Game.me && store.get(skinKey()), suit = !skin && store.get(newKey());
     for (const id of ['menuRsvp', 'goRsvp']) { $(id).replaceChildren('RSVP', ...(r ? [icon(r.coming === 'yes' ? 'check' : 'cross')] : [])); $(id).classList.toggle('no', r?.coming === 'no'); $(id).setAttribute('aria-label', !r ? 'RSVP' : r.coming === 'yes' ? "RSVP: I'm in" : "RSVP: I can't"); }
     $('menuRsvp').hidden = !!guest.host; $('goRsvp').hidden = !r || !!guest.host; // at home the big yellow button is the RSVP until there is one
-    document.querySelectorAll('.dress').forEach(b => { b.classList.toggle('new', !!suit); b.firstElementChild.replaceChildren(SETS[suit] ? wearing(suit) : portrait(Game.costume)); b.lastElementChild.textContent = suit ? 'New suit!' : 'Dress up'; });
+    document.querySelectorAll('.dress').forEach(b => { b.classList.toggle('new', !!(skin || suit)); b.firstElementChild.replaceChildren(SETS[suit] ? wearing(suit) : portrait(skin ? Game.me : Game.costume)); b.lastElementChild.textContent = skin ? 'New skin!' : suit ? 'New suit!' : 'Dress up'; });
   }
   $('menuDress').addEventListener('click', () => booth('pause'));
   $('homeOptions').addEventListener('click', () => { $('menuNote').textContent = ''; openMenu('party'); });
@@ -449,6 +452,8 @@
   }
   // a suit they found and haven't seen in the dressing room yet
   const newKey = () => 'newsuit:' + plain(guest.name);
+  // the same for their own character, after it came out of the cake
+  const skinKey = () => 'newskin:' + plain(guest.name);
   // the secrets they found, in any run
   const setsKey = () => 'sets:' + plain(guest.name), kit = () => { const s = store.get(setsKey()); return Array.isArray(s) ? s : []; }, unlocked = () => kit().filter(id => SETS[id]);
   const has = (kind, id) => (kind === 'hat' ? HATS : SHIRTS).some((p, i) => p.id === id && (!i || p.free)) || unlocked().some(s => SETS[s][kind] === id);
@@ -512,7 +517,7 @@
     firstPicks(own ? theirs : null, own ? HEADS.find(h => h.id === head) : null);
     $('hatName').textContent = label('hat'); $('shirtName').textContent = label('shirt');
     showBig($('boyBig'), cut(own ? 'boy bald duck' : `boy ${hat} ${shirt}`));
-    showBig($('meBig'), cut(soon ? 'boy bald duck' : `me:${theirs?.id || ''}:${head} ${own ? `${hat} ${shirt}` : 'bald duck'}`), closed && '#7d5593');
+    showBig($('meBig'), cut(soon ? 'boy bald duck' : `me:${theirs?.id || ''}:${head} ${own ? `${hat} ${shirt}` : 'bald duck'}`), (closed || veiled) && '#7d5593');
     if (closed) { const c = $('meBig').getContext('2d'); c.fillStyle = '#ffffff'; ['.##.', '#..#', '...#', '..#.', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((p, x) => { if (p === '#') c.fillRect(31 + x * 4, 34 + y * 4, 4, 4); })); }
     $('meName').textContent = soon ? 'Coming Soon' : closed ? '27 candles' : 'You';
     $('wardrobe').hidden = who === 'me' && closed; $('meNote').hidden = !(who === 'me' && closed);
@@ -520,10 +525,17 @@
     if (changing) Game.costume = lookOf({ who, hat, shirt }, theirs);
     measure();
   }
+  // the first look at their own character: a shadow, a few blinks, and there they are
+  let veiled = false;
+  function unveil() {
+    veiled = true;
+    [450, 530, 610, 690, 770].forEach((ms, i) => setTimeout(() => { veiled = i % 2 > 0; if ($('booth').hidden) return; dress(); if (!i) Sound.play('win'); }, ms));
+  }
   // from: 'party' at home, 'pause' with a run on hold, nothing on the street
   function booth(from) {
-    changing = from; store.set(newKey(), null);
-    const look = store.get(lookKey()) || {}, set = (name, value) => { document.querySelector(`#boothForm input[name=${name}][value=${value}]`).checked = true; };
+    const skin = isMe() && store.get(skinKey()); changing = from; store.set(newKey(), null); store.set(skinKey(), null);
+    const look = { ...store.get(lookKey()), ...(skin && { who: '' }) }, // a new skin goes first
+      set = (name, value) => { document.querySelector(`#boothForm input[name=${name}][value=${value}]`).checked = true; };
     const own = isMe() && costumeOf(outfit), first = own && !look.who; // the costume is new: as it was drawn
     set('who', !isMe() ? 'boy' : look.who || (own || theirHead(guest.head) ? 'me' : 'boy')); set('hat', first ? 'bald' : mine('hat', look)); set('shirt', first ? 'duck' : mine('shirt', look));
     // only what they unlocked shows
@@ -533,7 +545,7 @@
     // how many there are stays a secret too
     $('setsNote').textContent = unlocked().length < Object.keys(SETS).length ? 'Unlock suits by finding secrets' : 'You found every secret!';
     $('later').hidden = !from;
-    $('outfit').value = outfit; dress(); show('booth', from || 'booth');
+    $('outfit').value = outfit; if (skin && picked('who') === 'me' && !reducedMotion) unveil(); dress(); show('booth', from || 'booth');
   }
   Game.onBooth = () => booth('');
   $('boothForm').addEventListener('change', e => { if (e.target.type === 'radio') dress(); });
@@ -690,19 +702,19 @@
       const done = a.coming === 'yes' ? `See you there, ${me.name}!` : `Too bad, ${me.name}!`;
       if (!here()) meanwhile(me, `RSVP sent! ${done}`);
       else if (Game.mode === 'pause') { $('menuNote').textContent = a.coming === 'yes' ? `${done} Now finish your run.` : `${done} You can still finish your run.`; openMenu('pause'); }
-      else home(a.coming === 'yes' ? { icon: 'cake', title: done, text: Game.candles === 27 ? 'All 27 candles lit. Now go practise blowing them out.' : Game.candles ? `You lit ${Game.candles} of 27 candles. It's still a bit dark in here.` : 'The cake is still dark. Play to light all 27 candles.' }
-        : { icon: 'bubble', title: done, text: 'A bit sad, but totally fine. Plans changed? Just change your RSVP.' });
+      else home(a.coming === 'yes' ? { title: done, text: Game.candles === 27 ? 'All 27 candles lit. Now go practise blowing them out.' : Game.candles ? `You lit ${Game.candles} of 27 candles. It's still a bit dark in here.` : 'The cake is still dark. Play to light all 27 candles.' }
+        : { title: done, text: 'A bit sad, but totally fine. Plans changed? Just change your RSVP.' });
     } catch { $('sendError').textContent = "That didn't send. Check your internet and try again."; if (!here()) meanwhile(me, "Your RSVP didn't send! Try again."); }
     btn.disabled = false; btn.textContent = 'Send';
   });
 
   // ---- home: scores, outfit, RSVP and invite in one place ----
-  const welcome = () => guest.host ? { icon: 'cake', title: `Happy birthday, ${guest.name}!` }
-    : { icon: 'cake', title: guest.time || guest.rsvp ? `Welcome back, ${guest.name}!` : `Hi ${guest.name}!`, text: guest.time ? '' : 'No time yet. Reach the front door to get on the list.' };
+  const welcome = () => guest.host ? { title: `Happy birthday, ${guest.name}!` }
+    : { title: guest.time || guest.rsvp ? `Welcome back, ${guest.name}!` : `Hi ${guest.name}!`, text: guest.time ? '' : 'No time yet. Reach the front door to get on the list.' };
   let head = {}; // what the top of the screen says. home() without a new one keeps it
   function home(top = head) {
     head = top;
-    $('homeIcon').replaceChildren(icon(top.icon)); $('homeTitle').textContent = top.title; $('homeText').textContent = top.text || '';
+    $('homeTitle').textContent = top.title; $('homeText').textContent = top.text || '';
     stats('homeStats', top.stats || []);
     $('homeReply').textContent = guest.reply ? `${PARTY.host}: ${Emojis.tidy(guest.reply)}` : '';
     // the big button is the RSVP until there is one
@@ -717,7 +729,7 @@
   // the first time their own character is there, it jumps out of the cake. The panel waits for that
   const metKey = () => 'met:' + plain(guest.name);
   function meet() {
-    store.set(metKey(), true); $('homeText').textContent = head.text = "Surprise, that's you! You're in the dressing room now too.";
+    store.set(metKey(), true); store.set(skinKey(), true); navKeys();
     if (reducedMotion) return;
     const me = guest, later = (ticks, f) => setTimeout(() => { if (guest === me && Game.mode === 'party') f(); }, ticks * 1000 / 60);
     $('home').classList.add('wait'); Game.pop = Game.time;
