@@ -162,7 +162,7 @@ const Secrets = {
 
   // on the property space Game.onRent stops the game and asks. pay() or jail() goes on from there
   landlord() {
-    if (this.billed || !P.ground || P.y + P.h !== GROUND * T || Math.abs(P.x + 5 - (LEVEL.secrets.street + 1) * T) > T) return;
+    if (this.billed || !P.ground || P.y + P.h !== GROUND * T || !(Math.abs(P.x + 5 - (LEVEL.secrets.street + 1) * T) <= T)) return;
     P.vx = 0; Sound.play('bump'); Game.onRent();
   },
   pay() {

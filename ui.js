@@ -75,6 +75,8 @@
   // the invite shows an arrow while there's more to read below
   const more = page => page.classList.toggle('more', page.scrollHeight - page.clientHeight - page.scrollTop > 2 * Game.px);
   document.querySelectorAll('.page').forEach(page => page.addEventListener('scroll', () => more(page)));
+  const unrolled = new ResizeObserver(all => all.forEach(e => more(e.target))); // it grows while the scroll unrolls
+  document.querySelectorAll('.page').forEach(page => unrolled.observe(page));
   // panels along the bottom push the scene up instead of covering it. The rent leaves it where it is, you're in the middle of a run
   function measure() {
     const p = Game.mode !== 'rent' && document.querySelector('.panel.low:not([hidden]), .panel.clear:not([hidden])');

@@ -377,7 +377,16 @@ const blocked = (x, y, w, h) => overlaps(x, y, w, h, k => k !== 'plank');
 
 // nothing shows that the street goes on, until you're past the door
 const camEnd = () => (Secrets.under || P.x > HOUSE_X * T + 70 ? LEVEL_W : END_W) * T - VW;
+// A position that isn't a number would pass every distance check below and stop the drawing. So: back to the last good one
+const good = { x: 0, y: 0, cam: 0 };
+function steady() {
+  if (Number.isFinite(P.x + P.y + P.vx + P.vy)) { good.x = P.x; good.y = P.y; }
+  else Object.assign(P, { x: good.x, y: good.y, vx: 0, vy: 0 });
+  if (Number.isFinite(cam)) good.cam = cam; else cam = good.cam;
+  if (!Number.isFinite(soar)) soar = 0;
+}
 function step() {
+  steady();
   if (Fun.freeze) return void Fun.freeze--; // a blink of standstill makes a hit land
   Game.time++;
   bits = bits.filter(b => (b.x += b.vx, b.y += b.vy, b.vy += b.g, --b.life > 0));
@@ -423,6 +432,7 @@ function step() {
     } else P.y = ny;
   }
 
+  steady();
   const [lx, ly] = LEVEL.ladder; // like in the board game: a ladder takes you up, a snake takes you down
   if (!Secrets.ride && Math.abs(P.x + 5 - lx * T - 8) < 7 && P.y + P.h > ly * T + 4) { P.climb = 1; P.vx = P.vy = 0; P.ground = false; Game.onLadder(); return; }
   for (const s of LEVEL.snakes) if (P.ground && !Secrets.ride && Math.abs(P.x + 5 - s[0] * T - 8) < 9 && Math.abs(P.y + P.h - s[1] * T) < 2) { P.slide = { snake: s, t: 0 }; Sound.play('slide'); Game.onSnake(); }
@@ -431,18 +441,18 @@ function step() {
   if (P.y > ROWS * T + 40) { P.x = P.spawn * T; P.y = 60; P.vx = P.vy = 0; P.hurt = 90; Sound.play('fall'); if (loseLife()) return; Game.onFall(); }
 
   LEVEL.candles.forEach(([x, y], i) => {
-    if (Game.taken.has(i) || Math.abs(x * T + 8 - P.x - 5) > 12 || Math.abs(y * T + 8 - P.y - P.h / 2) > 15) return;
+    if (Game.taken.has(i) || !(Math.abs(x * T + 8 - P.x - 5) <= 12 && Math.abs(y * T + 8 - P.y - P.h / 2) <= 15)) return;
     Game.taken.add(i); Game.candles++; score(100, x * T + 8, y * T); Sound.play('candle', Fun.streak()); burst(x * T + 8, y * T + 6, ['#ffd23f', '#ffffff', '#f08a24'], 7); Game.onCandle();
   });
 
   LEVEL.hearts.forEach(([x, y], i) => {
-    if (Game.takenHearts.has(i) || Math.abs(x * T + 8 - P.x - 5) > 12 || Math.abs(y * T + 8 - P.y - P.h / 2) > 15) return;
+    if (Game.takenHearts.has(i) || !(Math.abs(x * T + 8 - P.x - 5) <= 12 && Math.abs(y * T + 8 - P.y - P.h / 2) <= 15)) return;
     Game.takenHearts.add(i); Game.lives++; Sound.play('win'); burst(x * T + 8, y * T + 8, ['#e5344e', '#ff6fa3', '#fff'], 12); Game.onLives(1);
   });
   if (!nearBooth && Game.hasScroll && P.x > (BOOTH_X - 7) * T) { nearBooth = true; Game.onNearBooth(); }
 
   pellets = pellets.filter(p => {
-    if (Math.abs(p.x - P.x - 5) > 8 || Math.abs(p.y - P.y - P.h / 2) > 12) return true;
+    if (!(Math.abs(p.x - P.x - 5) <= 8 && Math.abs(p.y - P.y - P.h / 2) <= 12)) return true;
     Game.points += 10; Fun.pelletRun = Game.time - Fun.pelletAt < 40 ? Fun.pelletRun + 1 : 0; Fun.pelletAt = Game.time; Sound.play('pellet', Math.min(Fun.pelletRun, 14)); return false;
   });
 
@@ -801,10 +811,10 @@ function draw() {
 
 let last = 0, acc = 0;
 function loop(now) {
+  requestAnimationFrame(loop); // first, so one bad frame never stops the game
   acc = Math.min(acc + now - last, 80); last = now;
   if (!Game.paused) while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; } else acc = 0;
   Polder.paint(draw);
-  requestAnimationFrame(loop);
 }
 
 // ---- sound: square waves only ----
