@@ -108,7 +108,7 @@
     if (!guest) return who('play');
     Sound.unlock(); Sound.music('walk');
     Game.hasScroll ||= !!(guest.time || guest.rsvp); // been here before: they know the invite
-    Fun.ghost = store.get('ghost:' + plain(guest.name));
+    const run = store.get('ghost:' + plain(guest.name)); Fun.ghost = Array.isArray(run?.path) && Array.isArray(run.splits) ? run : null;
     reset();
     if (outfit.trim() || store.get(lookKey())) Game.dressed = true; // been in the dressing room
     count(); lives(); pawnTags(); show(null, 'play');
@@ -284,7 +284,7 @@
   let fresh = false;
   Game.onSecret = id => {
     const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!', swamp: 'Get out of my swamp!' }[id]}`, sets = unlocked();
-    if (!sets.includes(id)) { store.set(setsKey(), [...(store.get(setsKey()) || []), id]); shareUnlocks(); }
+    if (!sets.includes(id)) { store.set(setsKey(), [...kit(), id]); shareUnlocks(); }
     const set = [HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ');
     if (sets.includes(id) || !set) return toast(found, wearing(id));
     fresh = true; toast(`${found} Unlocked: ${set}!`, wearing(id), 4500);
@@ -418,10 +418,10 @@
   const lookKey = () => 'look:' + plain(guest.name);
   // What they unlocked also goes to the guest list, so it's there on their other devices, or after a phone cleaned up.
   // Both sides only add. An older guest list doesn't send `unlocked`: then it all stays on this device
-  const kept = () => [...(store.get(setsKey()) || []), ...(store.get(polderKey()) !== null ? ['polder'] : [])];
+  const kept = () => [...kit(), ...(store.get(polderKey()) !== null ? ['polder'] : [])];
   function takeUnlocks({ unlocked: there, look }) {
     if (!Array.isArray(there)) return;
-    store.set(setsKey(), [...new Set([...(store.get(setsKey()) || []), ...there.filter(id => id !== 'polder')])]);
+    store.set(setsKey(), [...new Set([...kit(), ...there.filter(id => id !== 'polder')])]);
     if (there.includes('polder') && store.get(polderKey()) === null) store.set(polderKey(), true);
     if (look && !store.get(lookKey())) { const l = lookFrom(look); store.set(lookKey(), { ...l, who: l.who === 'any' ? '' : l.who }); }
   }
@@ -431,13 +431,13 @@
     try { const r = await ask({ action: 'unlock', name: me.name, unlocked: all }); if (r.ok) me.unlocked = r.unlocked; } catch {} // next time then
   }
   // 'candles' between the secrets: they had all 27 in one run, so their own character is theirs. Until then everyone is the Birthday Boy
-  const isMe = () => (store.get(setsKey()) || []).includes('candles');
+  const isMe = () => kit().includes('candles');
   function unlockMe() {
-    store.set(setsKey(), [...(store.get(setsKey()) || []), 'candles']);
+    store.set(setsKey(), [...kit(), 'candles']);
     if (store.get(lookKey())) store.set(lookKey(), { ...store.get(lookKey()), who: '' }); // theirs goes first in the dressing room
   }
   // the secrets they found, in any run
-  const setsKey = () => 'sets:' + plain(guest.name), unlocked = () => (store.get(setsKey()) || []).filter(id => SETS[id]);
+  const setsKey = () => 'sets:' + plain(guest.name), kit = () => { const s = store.get(setsKey()); return Array.isArray(s) ? s : []; }, unlocked = () => kit().filter(id => SETS[id]);
   const has = (kind, id) => (kind === 'hat' ? HATS : SHIRTS).some((p, i) => p.id === id && (!i || p.free)) || unlocked().some(s => SETS[s][kind] === id);
   const mine = (kind, look) => look?.[kind] && has(kind, look[kind]) ? look[kind] : (kind === 'hat' ? HATS : SHIRTS)[0].id;
   // Their own character is their costume, their own head (which one is in the guest list), or both.
