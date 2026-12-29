@@ -17,8 +17,8 @@
     if (!PARTY.api) {
       const key = plain(body.name), saved = store.get('guest:' + key) || {};
       if (body.action === 'enter') {
-        const listed = (PARTY.previewGuests || [body.name.trim()]).find(n => plain(n) === key);
-        return listed ? { ok: true, ...saved, name: listed, head: PARTY.previewHeads?.[listed] } : { ok: false, reason: 'unknown' };
+        const listed = (PARTY.previewGuests ? [...PARTY.previewGuests, PARTY.host] : [body.name.trim()]).find(n => plain(n) === key);
+        return listed ? { ok: true, ...saved, name: listed, head: PARTY.previewHeads?.[listed], ...(plain(listed) === plain(PARTY.host) && PARTY.previewHeads && { dancers: Object.values(PARTY.previewHeads).map((head, i) => ({ head, look: ['', 'me cake rainbow', '', 'me crown dress', 'me duck duckling', '', 'me top banker', 'me party duck'][i % 8] })) }) } : { ok: false, reason: 'unknown' };
       }
       if (body.action === 'names') return { ok: true, names: (PARTY.previewGuests || []).filter(n => starts(n, body.letter)) };
       if (body.action === 'board') return { ok: true, board: localBoard() };
@@ -81,6 +81,7 @@
   document.querySelectorAll('.page').forEach(page => unrolled.observe(page));
   // panels along the bottom push the scene up instead of covering it
   function measure() {
+    document.documentElement.style.setProperty('--crowd', Game.crowd.length ? crowdPlan().extra : 0);
     const h = $('home'); h.classList.remove('tight', 'tall'); if (!h.hidden && $('homeTitle').getBoundingClientRect().top < 0) h.classList.add('tall'); // a title of two lines
     // too much to say to keep the cake in view: then the whole screen is for the panel
     if (!h.hidden && h.scrollHeight > h.clientHeight + 1) h.classList.add('tight');
@@ -628,7 +629,7 @@
     afterName = next;
     $('nameError').textContent = ''; $('whoTitle').textContent = next === 'play' ? 'Player 1, who are you?' : 'Who goes there?';
     if (!$('name').value) $('name').value = store.get('last') || '';
-    Polder.turn(false); guest = null; Game.guestName = ''; show('who', 'title'); $('name').focus();
+    Polder.turn(false); guest = null; Game.guestName = ''; Game.crowd = []; show('who', 'title'); $('name').focus();
   }
   $('toName').addEventListener('click', () => who('rsvp'));
   $('whoBack').addEventListener('click', () => show('title', 'title'));
@@ -643,6 +644,8 @@
     Polder.turn(!!store.get(polderKey()));
     store.set('last', guest.name);
     Game.guestName = guest.name;
+    // who said yes, only for the host. Always as their own character. '' is someone whose character isn't drawn yet
+    Game.crowd = !g.host || !Array.isArray(g.dancers) ? [] : g.dancers.map(d => costumeOf(d.goingAs) || theirHead(d.head) ? dressed({ ...lookFrom(d.look), who: 'me' }, costumeOf(d.goingAs), d.head) : '');
     setOutfit(draft()?.goingAs || guest.rsvp?.goingAs || guest.goingAs || '');
     Game.candles = guest.candles; wearLook();
     if (runs.length || here.wear) sendScore().catch(() => {});

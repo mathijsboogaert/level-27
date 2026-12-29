@@ -227,9 +227,9 @@ ul { list-style: none; padding: 0; }
 /* home: scores first, then what you can change */
 /* the title hangs above the cake, everything below leaves room for that */
 #homeTitle { margin: 0 0 calc(5 * var(--px)); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
-.sky #home:not(.tight) { overflow: visible; max-height: calc(100% - 92 * var(--px)); padding-top: calc(10 * var(--px)); }
-.sky #home.tall:not(.tight) { max-height: calc(100% - 104 * var(--px)); }
-.sky #home:not(.tight) #homeTitle { position: absolute; left: 0; right: 0; bottom: calc(100% + 70 * var(--px)); margin: 0 auto; width: max-content; max-width: calc(100% - 8 * var(--px)); padding: calc(3 * var(--px)) calc(6 * var(--px)); background: var(--ink); }
+.sky #home:not(.tight) { overflow: visible; max-height: calc(100% - (92 + var(--crowd, 0)) * var(--px)); padding-top: calc(10 * var(--px)); }
+.sky #home.tall:not(.tight) { max-height: calc(100% - (104 + var(--crowd, 0)) * var(--px)); }
+.sky #home:not(.tight) #homeTitle { position: absolute; left: 0; right: 0; bottom: calc(100% + (70 + var(--crowd, 0)) * var(--px)); margin: 0 auto; width: max-content; max-width: calc(100% - 8 * var(--px)); padding: calc(3 * var(--px)) calc(6 * var(--px)); background: var(--ink); }
 /* this run on one line, what it cost in small letters behind it */
 .run { display: flex; align-items: center; gap: calc(9 * var(--px)); }
 .run:not(:has(:not(:empty))) { display: none; }

@@ -50,7 +50,7 @@ const SKIES = [ // the walk runs from late afternoon into the night
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Game = {
   // title, play, scroll (grabbed it), booth (in the dressing room), door, party, over
-  mode: 'title', costume: 'boy bald duck', me: '', pop: null, sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0,
+  mode: 'title', costume: 'boy bald duck', me: '', crowd: [], pop: null, sign: '', guestName: '', hasScroll: false, dressed: false, time: 0, lives: 3, candles: 0, points: 0, ticks: 0, taken: new Set(), takenHearts: new Set(), keys: {}, lift: 0,
   onCandle() {}, onDisco() {}, onSplit() {}, onScroll() {}, onMissed() {}, onNearBooth() {}, onBooth() {}, onDoor() {}, onFall() {}, onSnake() {}, onLadder() {}, onDuck() {}, onBridge() {}, onBoom() {}, onBoo() {}, onRent() {}, onSecret() {}, onPawn() {}, onDie() {}, onLives() {}, onOver() {},
 };
 
@@ -769,19 +769,64 @@ function crumbs(mid, base) { // what flies off the cake when they come out
   if (Game.pop === null || t < 0 || t > 90) return;
   for (let i = 0; i < 44; i++) rect(ctx, i % 3 ? bulbs[i % 4] : ['#54291b', '#b87647', '#fff0d0'][i % 9 / 3], Math.round(mid + (i * 17 % 60 - 30) + Math.cos(i * 2.4) * t * (0.5 + i % 5 * 0.25)), Math.round(base - 60 - t * (1.6 + i % 6 * 0.4) + t * t * 0.045), i % 3 ? 3 : 2, 2);
 }
+// The host's home screen: everyone who said yes dances along (Game.crowd, one look for each). First next to the cake, then on
+// a stage behind it. When that stage would need a second step, the cake makes room and the host dances in the middle of the front row
+const STAGE = { up: 38, wide: 21, tight: 19 }; // how high the stage behind the cake is, and how much room one dancer gets
+const dancers = () => Game.me ? [Game.costume.startsWith('me') ? Game.costume : Game.me, ...Game.crowd] : Game.crowd;
+function crowdPlan() {
+  const mid = Math.round(VW / 2), gap = Math.min(78, mid - 20), n = dancers().length, head = 42; // head: someone with a hat, in the middle of a hop
+  const fits = wide => Math.floor((Math.min(VW, 330) - 22) / wide) + 1, most = Math.floor((mid - 12 - gap) / STAGE.wide) + 1;
+  // on a phone about three scores stay in view under it: that's the 244
+  const room = Math.floor(Math.min(VH * 0.42, VW >= 320 ? VH : VH - 244)), spots = [], steps = [];
+  const row = (size, y, wide) => { steps.push({ y, w: size * wide + 14 }); for (let i = 0; i < size; i++) spots.push({ row: steps.length, x: Math.round(mid + (i - (size - 1) / 2) * wide), y }); };
+  // right of the cake first, that's the free spot, then outwards on both sides
+  const beside = (count, first, wide) => { for (let k = first; k < first + count; k++) spots.push({ row: 0, x: mid + (k % 2 ? 1 : -1) * (first === 2 ? (k >> 1) * wide : gap + (k >> 1) * wide), y: 0 }); };
+  let side = Math.min(3, most);
+  while (side < most && n - side * 2 + 1 > fits(STAGE.wide) && STAGE.up + head + 22 > room) side++;
+  const front = Math.min(n, side * 2 - 1);
+  if (n - front <= fits(STAGE.wide)) {
+    beside(front, 1, STAGE.wide); if (n > front) row(n - front, STAGE.up, STAGE.wide);
+    return { spots, steps, cake: true, extra: n > front ? STAGE.up + head - 64 : 0 }; // extra: how much higher the title hangs
+  }
+  // no cake: even rows, as few as possible. The front one is odd, with the host in the middle
+  const rowsAt = wide => Math.ceil((n + 1) / fits(wide)), wide = rowsAt(STAGE.tight) < rowsAt(STAGE.wide) ? STAGE.tight : STAGE.wide, per = fits(wide), odd = v => v - (v % 2 ? 0 : 1);
+  let rows = rowsAt(wide), first = odd(Math.min(per, Math.ceil((n + 1) / rows) + 1));
+  if (n + 1 - first > per * (rows - 1)) rows++;
+  const step = Math.max(11, Math.min(VH < 400 ? 22 : 28, Math.floor((room - head) / (rows - 1))));
+  beside(first - 1, 2, wide);
+  for (let r = 1, left = n + 1 - first; r < rows; r++) { const size = Math.ceil(left / (rows - r)); left -= size; row(size, r * step, wide); }
+  return { spots, steps, cake: false, extra: Math.max(0, (rows - 1) * step + head - 64) };
+}
+function drawStage({ y, w }, r, base, mid, beat) {
+  const x = Math.round(mid - w / 2), top = base - y;
+  rect(ctx, '#24102f', x - 1, top - 1, w + 2, y + 1); rect(ctx, r % 2 ? '#38194a' : '#4a2560', x, top, w, y);
+  for (let i = 0; i < w; i += 7) { rect(ctx, ['#e5344e', '#ffd23f', '#1f9e8f', '#ff6fa3', '#7a3fc0'][(i / 7 + r * 2 + beat) % 5], x + i, top, Math.min(7, w - i), 3); }
+  rect(ctx, '#24102f', x, top + 3, w, 1);
+  for (let i = 4; i < w - 3; i += 8) rect(ctx, (i >> 3) + beat & 1 ? '#fff0a8' : '#d98f1c', x + i, top + 7, 2, 2); // bulbs
+}
 function drawParty(oy) {
   const base = oy + GROUND * T, mid = Math.round(VW / 2), t = Game.time, still = reducedMotion;
   backdrop(1, 900, oy);
   ctx.drawImage(danceFloor(still ? 0 : (t >> 5) % 5, base, mid), 0, base);
   const by = Math.max(4, base - 196);
   for (let i = 0; i < 26; i++) { const a = i * 2.4 + (still ? 0 : t / 140), far = 30 + (i * 37) % 90; rect(ctx, bulbs[i % 4], Math.round(mid + Math.cos(a) * far), Math.round(by + 14 + Math.sin(a) * far * 0.7), 3, 2); } // spots of light
-  if (by + 34 < base - 90) { // no room on a phone: the title hangs there
+  const crowd = Game.crowd.length && Game.pop === null ? crowdPlan() : null, cast = crowd ? dancers() : [], cake = !crowd || crowd.cake;
+  if (by + 34 < base - 90 - (crowd?.extra || 0)) { // no room on a phone: the title hangs there
     rect(ctx, '#24102f', mid - 1, 0, 2, by + 1); ctx.drawImage(discoBall, mid - 15, by);
     if (still || t >> 4 & 1) star(mid - 6, by + 8, 3); else star(mid + 5, by + 5, 2);
   }
   lights(0, VW + 80, base - 142, 0); lights(40, VW + 80, base - 122, 0);
   const gap = Math.min(78, mid - 20), pop = Game.me ? popOut(mid, base, gap) : null;
   if (pop && !pop.front) person(Game.me, 'jump', pop.x, pop.y); // still behind the cake
+  const hop = n => reducedMotion ? 0 : Math.abs(Math.sin(t / 11 + n)) * 7;
+  const moves = ['wave1', 'wave2', 'wave1', 'wave2', 'walk0', 'walk1', 'walk2', 'walk3'];
+  const dancer = ({ x, y }, i) => { // on the same beat, but not all with the same move
+    const look = cast[i], feet = base - y - hop(i * 0.8) * (y ? 0.5 : 1);
+    if (look) return person(look, still ? 'wave' + (1 + i % 2) : moves[((t >> 4) + i * 3) % 8], x, feet, still ? i & 1 : (t >> 7) + i & 1);
+    const k = bulbs[i % 4]; paint(ctx, PAWN, x - 6, Math.round(feet) - 14, { ...PAL, X: k, x: mix(k, '#24102f', 0.35), l: mix(k, '#ffffff', 0.45) }); // no character drawn yet
+  };
+  if (crowd) for (let r = crowd.steps.length; r > 0; r--) { drawStage(crowd.steps[r - 1], r, base, mid, still ? 0 : t >> 5); crowd.spots.forEach((s, i) => { if (s.row === r) dancer(s, i); }); }
+  if (cake) {
   // cake: one lit candle for every candle you picked up
   const cw = 92, cx = mid - cw / 2 + (pop ? pop.shake : 0), sunk = Game.pop === null ? 25 : Math.round(25 * Math.max(0, Math.min(1, (t - Game.pop - POP.done + 45) / 12)) ** 2); // the big cake is for jumping out of. After that the bottom layer sinks away
   rect(ctx, '#24102f', cx - 14, base - 7, cw + 28, 5); rect(ctx, '#ffffff', cx - 13, base - 6, cw + 26, 1); rect(ctx, '#c9d3dc', cx - 13, base - 5, cw + 26, 2); rect(ctx, '#24102f', cx + 20, base - 3, cw - 40, 3); rect(ctx, '#7f8b99', cx + 21, base - 3, cw - 42, 3);
@@ -800,18 +845,20 @@ function drawParty(oy) {
     rect(ctx, i % 2 ? '#58d0e0' : '#ffffff', x, base - 57 + sunk - h, 2, h); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 54 + sunk - h, 2, 1); rect(ctx, i % 2 ? '#ffffff' : '#ff6fa3', x, base - 60 + sunk, 2, 1);
     if (i < Game.candles) flame(x, base - 57 + sunk - h, i);
   }
-  const hop = n => reducedMotion ? 0 : Math.abs(Math.sin(t / 11 + n)) * 7;
-  const moves = ['wave1', 'wave2', 'wave1', 'wave2', 'walk0', 'walk1', 'walk2', 'walk3'];
+  }
   const step = reducedMotion ? 'wave1' : moves[(t >> 4) % 8], turn = t >> 7 & 1 && !reducedMotion, own = Game.costume.startsWith('me');
-  person(Game.me && own ? 'boy bald duck' : Game.costume, step, mid - gap, base - hop(0), turn);
+  person(Game.me && own ? 'boy bald duck' : Game.costume, step, cake ? mid - gap : mid, base - hop(0), turn);
+  if (crowd) crowd.spots.forEach((s, i) => { if (!s.row) dancer(s, i); });
   // the guest's name on a sign, on the other side of the cake. High enough for their own character to dance under it
+  if (!crowd) {
   const sx = mid + gap - (Game.me ? 1 : 4), up = Game.me ? 17 : 0;
   rect(ctx, '#24102f', sx - 1, base - 22 - up, 4, 22 + up); rect(ctx, '#c98a4b', sx, base - 22 - up, 1, 22 + up); rect(ctx, '#9a5a2c', sx + 1, base - 22 - up, 1, 22 + up);
   const label = Game.guestName ? signLines(Game.guestName, 40) : ['PARTY'], bw = Math.max(26, ...label.map(l => textWidth(l) + 8));
   board(Math.round(Math.min(sx + 1 - bw / 2, VW - bw - 2)), base - 40 - up - (up && textHeight(label) - textHeight(['A'])), bw, 12 + textHeight(label), label);
   if (VW > 280) for (const [i, d] of [-122, 118, -152, 148].entries()) { const k = ['#e5344e', '#ffd23f', '#58d0e0', '#3fae5a'][i]; paint(ctx, PAWN, mid + d - 6, Math.round(base - 14 - hop(i)), { ...PAL, X: k, x: mix(k, '#24102f', 0.35), l: mix(k, '#ffffff', 0.45) }); }
+  }
   if (pop?.front) person(Game.me, 'jump', pop.x, pop.y);
-  else if (Game.me && !pop) person(own ? Game.costume : Game.me, step, mid + gap, base - hop(0), !turn); // the same steps as the Birthday Boy, mirrored
+  else if (Game.me && !pop && !crowd) person(own ? Game.costume : Game.me, step, mid + gap, base - hop(0), !turn); // the same steps as the Birthday Boy, mirrored
   crumbs(mid, base);
   if (!reducedMotion) for (let i = 0; i < 70; i++) { const turn = (t >> 3) + i & 1; rect(ctx, bulbs[i % 4], Math.round((i * 61 + Math.sin(t / 30 + i) * 8) % VW), Math.round((i * 37 + t * (0.4 + i % 5 * 0.12)) % VH), turn ? 3 : 1, turn ? 1 : 3); }
 }
