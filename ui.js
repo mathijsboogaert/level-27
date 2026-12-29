@@ -79,14 +79,16 @@
   $('list').addEventListener('scroll', () => more($('list')));
   const unrolled = new ResizeObserver(all => all.forEach(e => more(e.target))); // it grows while the scroll unrolls
   document.querySelectorAll('.page').forEach(page => unrolled.observe(page));
-  // panels along the bottom push the scene up instead of covering it. The rent leaves it where it is, you're in the middle of a run
+  // panels along the bottom push the scene up instead of covering it
   function measure() {
     const h = $('home'); h.classList.remove('tight', 'tall'); if (!h.hidden && $('homeTitle').getBoundingClientRect().top < 0) h.classList.add('tall'); // a title of two lines
     // too much to say to keep the cake in view: then the whole screen is for the panel
     if (!h.hidden && h.scrollHeight > h.clientHeight + 1) h.classList.add('tight');
-    const p = Game.mode !== 'rent' && document.querySelector('.panel.low:not([hidden]), .panel.clear:not([hidden])');
+    const p = document.querySelector('.panel.low:not([hidden]), .panel.clear:not([hidden])');
     // the world stays where it is while someone types
     if (!docked && glide?.playState !== 'running') Game.lift = p ? Math.ceil((pageBox().height - p.getBoundingClientRect().top) / Game.px) - (p.classList.contains('clear') ? 24 : 26) : 0;
+    // the rent hangs in the game's own screen, under the top bar and above your head where it fits. The controls are where thumbs are, not eyes
+    if (!$('rent').hidden) { const top = $('hud').getBoundingClientRect().bottom, room = Math.min($('stage').getBoundingClientRect().bottom, (Game.oy + P.y - 6) * Game.px); $('rent').style.setProperty('--card', Math.round(Math.max(Math.min(top + 4 * Game.px, pageBox().height - $('rent').offsetHeight), (top + room - $('rent').offsetHeight) / 2)) + 'px'); }
     document.querySelectorAll('.page').forEach(more);
     snap(document.querySelector('.panel:not([hidden])')); snap($('homeTitle')); document.querySelectorAll('#title h1, #title button').forEach(snap);
   }
@@ -287,10 +289,10 @@
   // ---- during play ----
   const count = () => { $('count').textContent = `${Game.candles}/27`; $('count').setAttribute('aria-label', `${Game.candles} of 27 candles`); };
   let toastTimer;
-  function toast(text, name, ms = 2600) {
-    $('toast').replaceChildren(...(name ? [typeof name === 'string' ? icon(name) : name] : []), el('span', text)); $('toast').classList.add('show');
+  function toast(text, name, ms = 2600, title = '') {
+    $('toast').replaceChildren(...(name ? [typeof name === 'string' ? icon(name) : name] : []), el('span', text)); $('toast').classList.add('show'); $('toast').classList.toggle('news', !!title);
     // the box hugs the longest line, also when the text wraps
-    const span = $('toast').lastChild, r = document.createRange(); r.selectNodeContents(span); span.style.width = Math.ceil(r.getBoundingClientRect().width / Game.px) * Game.px + 'px';
+    const span = $('toast').lastChild, r = document.createRange(); r.selectNodeContents(span); if (title) span.prepend(el('b', title)); span.style.width = Math.ceil(r.getBoundingClientRect().width / Game.px) * Game.px + 'px';
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
   }
   Game.onCandle = () => { count(); if (Game.candles === 27) toast('All 27! Now run to the party!', 'cake'); };
@@ -322,8 +324,9 @@
     const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!', swamp: 'Get out of my swamp!' }[id]}`, sets = unlocked();
     if (!sets.includes(id)) { store.set(setsKey(), [...kit(), id]); shareUnlocks(); }
     const set = [HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ');
-    if (sets.includes(id) || !set) return toast(found, wearing(id));
-    store.set(newKey(), id); toast(`${found} Unlocked: ${set}!`, wearing(id), 4500);
+    // had it already: then it's about the time it saves
+    if (sets.includes(id) || !set) return toast(`${found} -${SECRET_SECONDS} seconds!`, 'stopwatch');
+    store.set(newKey(), id); toast(`${set}. Try it on in the dressing room!`, pixels(cut(`${Game.costume.split(' ')[0]} ${SETS[id].hat || 'bald'} ${SETS[id].shirt || 'duck'}`)), 5000, 'New suit!');
   };
   // your own head in the hat of that secret
   const wearing = id => portrait(`${Game.costume.split(' ')[0]} ${SETS[id].hat || 'bald'} duck`);
@@ -333,7 +336,7 @@
     const x = Math.min(...xs), y = Math.min(...ys), c = makeCanvas(Math.max(...xs) - x + 1, Math.max(...ys) - y + 1); c.getContext('2d').drawImage(s, -x, -y); return pixels(c);
   }
   const pixels = c => { c.style.cssText = `width:calc(${c.width}*var(--px));height:calc(${c.height}*var(--px));flex:none`; c.setAttribute('aria-hidden', 'true'); return c; };
-  Game.onDie = away => away ? toast('Hey, come back here!', 'bomb') : toast('It got away! Back in the hole it goes.', 'bomb');
+  Game.onDie = away => away ? toast('Hey! Catch it before the gap!', 'bomb') : toast('It got away! Next run, new chance.', 'bomb');
 
   // ---- the four pawns, and Polderen mode ----
   const polderKey = () => 'polder:' + plain(guest.name);

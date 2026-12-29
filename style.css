@@ -71,6 +71,9 @@ tr.me td { background: var(--coral); color: var(--ink); }
 #lives canvas { width: calc(11 * var(--px)); height: calc(10 * var(--px)); }
 #toast { position: absolute; left: 50%; top: calc(35 * var(--px) + max(4 * var(--px), env(safe-area-inset-top))); transform: translateX(-50%); width: max-content; max-width: calc(100% - 12 * var(--px)); background: var(--white); color: var(--ink); padding: calc(6 * var(--px)) calc(8 * var(--px)); text-align: center; visibility: hidden; }
 #toast.show { visibility: visible; }
+/* new clothes: the whole outfit, on the purple of the dressing room */
+#toast.news { background: #6a3b85; color: var(--white); text-align: left; box-shadow: inset 0 0 0 var(--px) var(--yellow); }
+#toast.news b { display: block; color: var(--yellow); margin-bottom: calc(2 * var(--px)); }
 
 .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100%, calc(232 * var(--px))); max-height: 100%; overflow-y: auto; background: var(--ink); padding: max(calc(12 * var(--px)), env(safe-area-inset-top)) calc(10 * var(--px)) max(calc(12 * var(--px)), env(safe-area-inset-bottom)); }
 .panel:not(.clear, #scroll) { box-shadow: inset 0 var(--px) var(--ink), inset 0 calc(3 * var(--px)) var(--yellow), inset 0 calc(4 * var(--px)) #d98f1c; }
@@ -215,7 +218,7 @@ ul { list-style: none; padding: 0; }
 #menu { width: min(100%, calc(180 * var(--px))); }
 #menuNote:empty { display: none; }
 #menu .go { width: 100%; }
-#rent { width: min(100%, calc(180 * var(--px))); }
+#rent { width: min(100%, calc(180 * var(--px))); top: var(--card, 50%); transform: translateX(-50%); padding-block: calc(12 * var(--px)); }
 [data-mode=rent] :is(#pause, #pad button) { visibility: hidden; }
 .keys2 { display: flex; gap: calc(4 * var(--px)); margin-top: calc(5 * var(--px)); }
 .keys2 button { flex: 1; }

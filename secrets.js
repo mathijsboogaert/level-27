@@ -1,7 +1,7 @@
 // The Easter eggs. Each secret is worth points and takes seconds off your time:
 //   1. stomp the egg until a duck hatches, fly it to the golden gift in the sky
 //   2. the rook slides on when you walk into it. Bump it back from the right and it takes the white pawn: a chess bridge appears with a crown on it
-//   3. stomp the green one that walks three squares, it blows a hole in the street with a golden die inside. Climb in and the die hops off: catch it
+//   3. stomp the green one that walks three squares, it blows a hole in the street with a golden die inside. Climb in and the die hops off: catch it before the gap, there's one chance a run
 //   4. a see-through ghost above the domino bridge. Untouchable, until disco mode turns it blue
 //   5. one space of the street is the Kalverstraat, under the orange bricks: set foot on it and the rent is due. The whole game waits.
 //      Paying finds the secret, not paying puts you a few spaces back, in jail
@@ -39,18 +39,19 @@ const GHOST = [
   ['......oooo', '....ooUUUUoo', '...oUUUUUUUUo', '..oUUUUUUUUUUo', '..oUUUUUUUUUUo', '.oUUUEEUUEEUUUo', '.oUUUEEUUEEUUUo', 'oUUUUUUUUUUUUUUo', 'oUUUUUUUUUUUUUUo', 'oUUEEUUEEUUEEUUo', 'oUEUUEEUUEEUUEUo', 'oUUUUUUUUUUUUUUo', 'oUUUUUUUUUUUUUUo', 'oUUUUoUUUUoUUUUo', '.oUUo.oUUo.oUUo', '..oo...oo...oo'],
 ];
 
+const DIE = { speed: 1.2, rest: 16 }; // how the golden die hops away: pixels a step in the air, steps on the ground
 const Secrets = {
   found: new Set(), art: null,
   cracks: 0, ride: 0, flap: 0, away: null, // the duck
   rook: 0, from: 0, slid: 0, slide0: 1, open: false, pawn: null, // the chess piece, and the pawn once it's taken
-  hole: false, die: null, // the bomb, and the golden die: { x, y, vy, run, rest }
+  hole: false, die: null, missed: false, // the bomb, and the golden die: { x, y, vy, run, rest }. Missed: it got away this run
   billed: false, // the rent
   ghost: null, // { x, y, dir, gone }
   under: false, rise: 0, fade: 0, muddy: false, cave: new Map(), // the swamp
 
   reset() {
     const { rook: [home, right, left], bridge: [bx, by, bw], bomber: [hx, hw] } = LEVEL.secrets, put = (x, y, k) => k ? solid.set(x + ',' + y, k) : solid.delete(x + ',' + y);
-    Object.assign(this, { cracks: 0, ride: 0, flap: 0, away: null, rook: home, from: home, slid: 0, slide0: 1, open: false, pawn: null, hole: false, die: null, billed: false, ghost: { x: LEVEL.secrets.ghost[1] * T, y: LEVEL.secrets.ghost[2] * T, dir: -1, gone: 0 } });
+    Object.assign(this, { cracks: 0, ride: 0, flap: 0, away: null, rook: home, from: home, slid: 0, slide0: 1, open: false, pawn: null, hole: false, die: null, missed: false, billed: false, ghost: { x: LEVEL.secrets.ghost[1] * T, y: LEVEL.secrets.ghost[2] * T, dir: -1, gone: 0 } });
     this.found.clear();
     Object.assign(this, { under: false, rise: 0, fade: 0, muddy: false }); world = solid; this.digCave();
     for (let x = left; x < right + 2; x++) for (let y = 1; y <= 3; y++) put(x, GROUND - y, (x === home || x === home + 1) && 'piece');
@@ -68,7 +69,7 @@ const Secrets = {
   },
   // where each prize is, in pixels
   spot(id) { if (id === 'ghost') return [this.ghost.x + 8, this.ghost.y + 8]; if (id === 'bomb' && this.die) return [Math.round(this.die.x), Math.round(this.die.y)]; const [x, y] = LEVEL.secrets.prizes[id]; return [x * T + 8, y * T + 8]; },
-  ready(id) { return { duck: this.ride, rook: this.open, bomb: this.hole, swamp: this.under }[id] && !this.found.has(id); },
+  ready(id) { return { duck: this.ride, rook: this.open, bomb: this.hole && !this.missed, swamp: this.under }[id] && !this.found.has(id); },
   find(id) {
     const [x, y] = this.spot(id);
     this.found.add(id); score(SECRET_POINTS, x, y);
@@ -127,7 +128,7 @@ const Secrets = {
   },
 
   // the golden die won't be picked up just like that: once you're in the hole it hops off down the street, back the way you came.
-  // It waits when you're far behind. If it gets to the gap it's gone, and falls back into the hole
+  // It's slower than you and waits a moment on the ground after every hop, longer when you're far behind. Into the gap means gone, until the next run
   layDie() { const [x, y] = LEVEL.secrets.prizes.bomb; this.die = { x: x * T + 8, y: y * T + 9, vy: 0, run: 0, rest: 0, out: false }; },
   chase() {
     const d = this.die, [hx, hw] = LEVEL.secrets.bomber, dx = Math.abs(d.x - P.x - 5), dy = Math.abs(d.y - P.y - P.h / 2);
@@ -139,10 +140,10 @@ const Secrets = {
     d.run++;
     if (d.rest) { if (dx < 90) d.rest--; if (!d.rest) { d.vy = -4.1; Sound.play('bump'); } }
     else {
-      d.vy += 0.28; d.y += d.vy; d.x -= d.out ? 1.7 : d.run < 8 ? 0 : 2.6;
+      d.vy += 0.28; d.y += d.vy; d.x -= d.out ? DIE.speed : d.run < 8 ? 0 : 2.6;
       const x = Math.floor(d.x / T), floor = at(x, GROUND - 2) === 'piece' ? GROUND - 2 : GROUND;
-      if (d.vy > 0 && at(x, floor) && d.y + 7 >= floor * T && d.y < floor * T + 4) { d.y = floor * T - 7; d.rest = 9; d.out = true; Fun.dust(d.x, floor * T, 3); }
-      if (d.y > (ROWS + 1) * T) { this.layDie(); this.die.y = -20; Sound.play('fall'); return Game.onDie(false); }
+      if (d.vy > 0 && at(x, floor) && d.y + 7 >= floor * T && d.y < floor * T + 4) { d.y = floor * T - 7; d.rest = DIE.rest; d.out = true; Fun.dust(d.x, floor * T, 3); }
+      if (d.y > (ROWS + 1) * T) { this.missed = true; Sound.play('fall'); return Game.onDie(false); }
     }
     if (d.out && dx < 11 && dy < 15) this.find('bomb');
   },
@@ -162,7 +163,7 @@ const Secrets = {
 
   // on the property space Game.onRent stops the game and asks. pay() or jail() goes on from there
   landlord() {
-    if (this.billed || !P.ground || P.y + P.h !== GROUND * T || !(Math.abs(P.x + 5 - (LEVEL.secrets.street + 1) * T) <= T)) return;
+    if (this.billed || this.die?.run && this.ready('bomb') || !P.ground || P.y + P.h !== GROUND * T || !(Math.abs(P.x + 5 - (LEVEL.secrets.street + 1) * T) <= T)) return;
     P.vx = 0; Sound.play('bump'); Game.onRent();
   },
   pay() {
