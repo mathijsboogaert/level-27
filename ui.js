@@ -171,12 +171,14 @@
     if (!$('board').tBodies[0].rows.length) { $('board').hidden = true; $('boardNote').textContent = 'Counting the scores'; }
     const mine = { name: guest.name, time: guest.time, points: guest.points, out: guest.rsvp?.coming === 'no', goingAs: guest.rsvp?.coming === 'no' ? '' : outfit.trim(), look: lookText(), head: guest.head };
     let rows;
+    const me = guest;
     try {
       const sent = await sendScore();
-      rows = sent.board || (await ask({ action: 'board', name: guest.name })).board || [];
+      rows = sent.board || (await ask({ action: 'board', name: me.name })).board || [];
+      if (guest !== me) return; // someone else is playing by now
       mine.time = guest.time; mine.points = guest.points;
       $('boardNote').textContent = sent.refused ? `The referee doesn't believe that score. Was it real? Ask ${PARTY.host}.` : ''; $('boardSmall').textContent = PARTY.api ? '' : 'Preview: this device only.';
-    } catch { rows = []; $('boardNote').textContent = "Can't reach the leaderboard. Your score is safe here and gets sent next time."; }
+    } catch { if (guest !== me) return; rows = []; $('boardNote').textContent = "Can't reach the leaderboard. Your score is safe here and gets sent next time."; }
     if (mine.time && !rows.some(x => plain(x.name) === plain(mine.name))) rows.push(mine);
     const at = rows.findIndex(x => plain(x.name) === plain(mine.name));
     if (at >= 0) rows[at] = { ...rows[at], out: mine.out, goingAs: mine.goingAs || rows[at].goingAs, look: store.get(lookKey()) ? mine.look : rows[at].look };

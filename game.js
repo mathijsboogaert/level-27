@@ -84,11 +84,13 @@ function resize() {
   document.documentElement.classList.toggle('wide', !tall && page.width / Game.px >= 320); // room for two columns
   document.documentElement.style.setProperty('--px', Game.px + 'px');
   VW = Math.ceil(box.width / Game.px); VH = Math.ceil(box.height / Game.px);
-  canvas.width = VW; canvas.height = VH;
+  if (canvas.width !== VW || canvas.height !== VH) { canvas.width = VW; canvas.height = VH; } // a new size also empties it
   canvas.style.width = VW * Game.px + 'px'; canvas.style.height = VH * Game.px + 'px';
 }
-new ResizeObserver(resize).observe(canvas.parentElement);
-addEventListener('resize', resize);
+// this comes after the frame was drawn, so draw again: otherwise the world is gone for a blink
+const refit = () => { resize(); if (last) Polder.paint(draw); };
+new ResizeObserver(refit).observe(canvas.parentElement);
+addEventListener('resize', refit);
 resize();
 
 // ---- art that never changes is drawn once ----
