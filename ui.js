@@ -49,7 +49,7 @@
   // Everything you can step back from adds a page to the browser's history, going back takes it off again
   let guarded = !!history.state?.party;
   function guardBack(panel) {
-    if (guarded || ['title', 'who', 'home', 'menu', 'over'].includes(panel)) return;
+    if (guarded || ['title', 'who', 'home', 'over'].includes(panel) || panel === 'menu' && Game.mode === 'pause') return;
     try { history.pushState({ party: true }, ''); guarded = true; } catch {} // not allowed in some previews
   }
   addEventListener('popstate', e => {
@@ -57,7 +57,7 @@
     if (guarded) return; // forward again
     const mode = Game.mode, open = panels.find(p => !$(p).hidden);
     if (mode === 'play') return pause();
-    if (mode === 'pause' && open !== 'menu') return show('menu', 'pause');
+    if (mode === 'pause' && open !== 'menu') { wearLook(); return openMenu('pause'); }
     if (mode === 'party' && open !== 'home') return home();
     if (mode === 'scroll' && open || mode === 'booth') { show(null, 'play'); return pause(); }
     if (mode === 'title' && ['rsvp', 'scroll'].includes(open)) return show('title', 'title');
@@ -72,9 +72,10 @@
     // panels at the bottom go down instead of up, so nothing shows underneath
     const x = off(r.left), y = off(r.top); e.style.translate = `${x}px ${e.matches('.low') && y < -0.01 ? y + Game.px : y}px`;
   }
-  // the invite shows an arrow while there's more to read below
+  // the invite and the leaderboard show an arrow while there's more to read below
   const more = page => page.classList.toggle('more', page.scrollHeight - page.clientHeight - page.scrollTop > 2 * Game.px);
   document.querySelectorAll('.page').forEach(page => page.addEventListener('scroll', () => more(page)));
+  $('list').addEventListener('scroll', () => more($('list')));
   const unrolled = new ResizeObserver(all => all.forEach(e => more(e.target))); // it grows while the scroll unrolls
   document.querySelectorAll('.page').forEach(page => unrolled.observe(page));
   // panels along the bottom push the scene up instead of covering it. The rent leaves it where it is, you're in the middle of a run
@@ -164,9 +165,7 @@
     const s = heroSprite(dressed(lookFrom(x.look), costumeOf(x.goingAs), x.head)), px = s.getContext('2d').getImageData(0, 0, 32, 40).data, top = px.findIndex((v, i) => i % 4 === 3 && v) / 128 | 0;
     const cv = makeCanvas(20, 40 - top); cv.getContext('2d').drawImage(s, -6, -top); cv.className = 'figure'; return cv;
   }
-  // the top five and you, or everyone. By time or by points: tap the clock or the star
-  let everyone = false;
-  $('allScores').addEventListener('click', () => { everyone = true; showBoard(); });
+  // everyone, in a list that scrolls by itself and opens at your own row. By time or by points: tap the clock or the star
   async function board() {
     if (!$('board').tBodies[0].rows.length) { $('board').hidden = true; $('boardNote').textContent = 'Counting the scores'; }
     const mine = { name: guest.name, time: guest.time, points: guest.points, out: guest.rsvp?.coming === 'no', goingAs: guest.rsvp?.coming === 'no' ? '' : outfit.trim(), look: lookText(), head: guest.head };
@@ -190,8 +189,7 @@
     const rows = [...scores].sort((a, b) => byPoints ? b.points - a.points || a.time - b.time : a.time - b.time || b.points - a.points), at = rows.findIndex(x => plain(x.name) === plain(guest.name));
     $('boardTitle').textContent = byPoints ? 'Most points' : 'Fastest';
     $('byTime').setAttribute('aria-pressed', !byPoints); $('byPoints').setAttribute('aria-pressed', byPoints);
-    const shown = rows.map((x, i) => ({ ...x, place: i + 1 })).filter((x, i) => everyone || i < 5 || i === at);
-    $('allScores').hidden = shown.length === rows.length;
+    const shown = rows.map((x, i) => ({ ...x, place: i + 1 }));
     $('board').tBodies[0].replaceChildren(...shown.map(x => {
       const tr = document.createElement('tr'); tr.className = x.place === at + 1 ? 'me' : '';
       const name = el('span'); name.className = x.out ? 'called out' : 'called'; name.append(el('b', called(x))); if (x.goingAs) name.append(el('small', Emojis.tidy(x.name)));
@@ -205,6 +203,9 @@
     $('boardNote').textContent = (next ? `${ahead} and ${called(next)} is toast. ` : '') + (says || (rows.length ? '' : 'Nobody has finished yet. Be the first!'));
     $('board').hidden = !rows.length;
     measure();
+    const row = $('board').querySelector('.me'), list = $('list'), top = $('board').tHead.offsetHeight; // the head stays in view above the rows
+    list.scrollTop = row && row.offsetTop + row.offsetHeight > list.clientHeight ? Math.round((row.offsetTop - top - (list.clientHeight - top - row.offsetHeight) / 2) / Game.px) * Game.px : 0;
+    more(list);
   }
   for (const [id, points] of [['byTime', false], ['byPoints', true]]) $(id).addEventListener('click', () => { byPoints = points; showBoard(); });
   function finish() {
@@ -218,8 +219,7 @@
     if (!missed && !isMe()) { unlockMe(); shareUnlocks(); }
     store.set(scoreKey(), { ...old, candles: guest.candles, wear: true, runs: better ? [...(old.runs || []), run].slice(-4) : old.runs });
     home({ icon: 'trophy', title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
-      text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') + (fresh ? ' Your dressing room has something new.' : '') });
-    fresh = false;
+      text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : 'Not a single candle missed. Show-off.') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') });
   }
   setInterval(() => { if (Game.mode === 'play') { $('clock').textContent = clock(Game.ticks / 60).slice(0, -2); $('points').textContent = Game.points; } }, 100);
 
@@ -275,13 +275,12 @@
   Game.onBoom = () => toast('Boom! What was under there?', 'bomb');
   Game.onBoo = () => toast('Boo! Only disco can stop it!', 'ghost');
   // the first time a secret is found, its hat and suit go into the dressing room
-  let fresh = false;
   Game.onSecret = id => {
     const found = `${{ duck: 'The golden gift!', rook: 'Checkmate!', bomb: 'The golden die!', ghost: 'You got the ghost!', rent: 'Rent paid!', swamp: 'Get out of my swamp!' }[id]}`, sets = unlocked();
     if (!sets.includes(id)) { store.set(setsKey(), [...kit(), id]); shareUnlocks(); }
     const set = [HATS.find(h => h.id === SETS[id].hat), SHIRTS.find(t => t.id === SETS[id].shirt)].filter(Boolean).map(p => p.name).join(' and ');
     if (sets.includes(id) || !set) return toast(found, wearing(id));
-    fresh = true; toast(`${found} Unlocked: ${set}!`, wearing(id), 4500);
+    store.set(newKey(), id); toast(`${found} Unlocked: ${set}!`, wearing(id), 4500);
   };
   // your own head in the hat of that secret
   const wearing = id => portrait(`${Game.costume.split(' ')[0]} ${SETS[id].hat || 'bald'} duck`);
@@ -339,9 +338,26 @@
   // ---- pause menu ----
   function pause() {
     if (Game.mode !== 'play') return;
-    $('menuNote').textContent = ''; $('menuRsvp').hidden = !!guest.host; polderSwitch();
-    Sound.hush(); show('menu', 'pause'); $('resume').focus({ preventScroll: true });
+    $('menuNote').textContent = '';
+    Sound.hush(); openMenu('pause'); $('resume').focus({ preventScroll: true });
   }
+  // the same screen from two sides: a run on hold, or the options from home
+  function openMenu(mode) {
+    const paused = mode === 'pause';
+    $('menuIcon').replaceChildren(icon(paused ? 'stopwatch' : 'disco')); $('menuTitle').textContent = paused ? 'Paused' : 'Options';
+    $('paused').hidden = !paused; $('options').hidden = paused; $('switch').textContent = `Not ${guest.name}?`;
+    navKeys(); polderSwitch(); show('menu', mode);
+  }
+  // Dress up, RSVP and Invite: the same keys in the same order. The last one is Options at home, and Home in the pause menu
+  function navKeys() {
+    const r = guest.rsvp, suit = store.get(newKey());
+    for (const id of ['menuRsvp', 'goRsvp']) { $(id).replaceChildren('RSVP', ...(r ? [icon(r.coming === 'yes' ? 'check' : 'cross')] : [])); $(id).classList.toggle('no', r?.coming === 'no'); $(id).setAttribute('aria-label', !r ? 'RSVP' : r.coming === 'yes' ? "RSVP: I'm in" : "RSVP: I can't"); }
+    $('menuRsvp').hidden = !!guest.host; $('goRsvp').hidden = !r || !!guest.host; // at home the big yellow button is the RSVP until there is one
+    document.querySelectorAll('.dress').forEach(b => { b.classList.toggle('new', !!suit); b.firstElementChild.replaceChildren(SETS[suit] ? wearing(suit) : portrait(Game.costume)); b.lastElementChild.textContent = suit ? 'New suit!' : 'Dress up'; });
+  }
+  $('menuDress').addEventListener('click', () => booth('pause'));
+  $('homeOptions').addEventListener('click', () => { $('menuNote').textContent = ''; openMenu('party'); });
+  $('optionsBack').addEventListener('click', () => home());
   function resume() { Sound.unlock(); show(null, 'play'); Sound.music(); }
   $('pause').addEventListener('click', pause);
   $('resume').addEventListener('click', resume);
@@ -349,7 +365,7 @@
   $('menuHome').addEventListener('click', () => home(welcome()));
   $('menuRsvp').addEventListener('click', rsvp); // and back here, the run waits
   $('menuInvite').addEventListener('click', () => openScroll(Game.hasScroll ? 'menu' : 'play')); // also the way past the first jump
-  addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyP') return; if (Game.mode === 'play') pause(); else if (!$('menu').hidden) resume(); });
+  addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyP') return; if (Game.mode === 'play') pause(); else if (!$('menu').hidden) Game.mode === 'pause' ? resume() : home(); });
   // music and sound effects apart, remembered on this device
   function soundKeys() {
     for (const [id, on, name, icons] of [['musicKey', Sound.musicOn, 'Music', ['music', 'music']], ['soundKey', Sound.on, 'Sound', ['sound', 'mute']]]) {
@@ -399,7 +415,7 @@
   $('continue').addEventListener('click', () => {
     if (afterScroll === 'rsvp') return rsvp();
     if (afterScroll === 'home') return home();
-    if (afterScroll === 'menu') return show('menu', 'pause');
+    if (afterScroll === 'menu') return openMenu('pause');
     if (!$('page1').hidden) return turnPage(2);
     Game.hasScroll = true; Sound.unlock(); Sound.music('walk'); show(null, 'play'); toast('27 candles. Get them all!', 'candle');
   });
@@ -431,6 +447,8 @@
     store.set(setsKey(), [...kit(), 'candles']);
     if (store.get(lookKey())) store.set(lookKey(), { ...store.get(lookKey()), who: '' }); // theirs goes first in the dressing room
   }
+  // a suit they found and haven't seen in the dressing room yet
+  const newKey = () => 'newsuit:' + plain(guest.name);
   // the secrets they found, in any run
   const setsKey = () => 'sets:' + plain(guest.name), kit = () => { const s = store.get(setsKey()); return Array.isArray(s) ? s : []; }, unlocked = () => kit().filter(id => SETS[id]);
   const has = (kind, id) => (kind === 'hat' ? HATS : SHIRTS).some((p, i) => p.id === id && (!i || p.free)) || unlocked().some(s => SETS[s][kind] === id);
@@ -498,12 +516,13 @@
     if (closed) { const c = $('meBig').getContext('2d'); c.fillStyle = '#ffffff'; ['.##.', '#..#', '...#', '..#.', '..#.', '....', '..#.'].forEach((r, y) => [...r].forEach((p, x) => { if (p === '#') c.fillRect(31 + x * 4, 34 + y * 4, 4, 4); })); }
     $('meName').textContent = soon ? 'Coming Soon' : closed ? '27 candles' : 'You';
     $('wardrobe').hidden = who === 'me' && closed; $('meNote').hidden = !(who === 'me' && closed);
-    $('meNote').textContent = soon ? 'Your own character is still being drawn. Until then you play as the Birthday Boy.' : !changing && Game.candles === 27 ? 'You got all 27! Now run to the party.' : 'Get all 27 candles in one run to unlock yourself. Until then you play as the Birthday Boy.';
+    $('meNote').textContent = soon ? 'Your own character is still being drawn. Until then you play as the Birthday Boy.' : changing !== 'party' && Game.candles === 27 ? 'You got all 27! Now run to the party.' : 'Get all 27 candles in one run to unlock yourself. Until then you play as the Birthday Boy.';
     if (changing) Game.costume = lookOf({ who, hat, shirt }, theirs);
     measure();
   }
-  function booth(fromHome) {
-    changing = fromHome;
+  // from: 'party' at home, 'pause' with a run on hold, nothing on the street
+  function booth(from) {
+    changing = from; store.set(newKey(), null);
     const look = store.get(lookKey()) || {}, set = (name, value) => { document.querySelector(`#boothForm input[name=${name}][value=${value}]`).checked = true; };
     const own = isMe() && costumeOf(outfit), first = own && !look.who; // the costume is new: as it was drawn
     set('who', !isMe() ? 'boy' : look.who || (own || theirHead(guest.head) ? 'me' : 'boy')); set('hat', first ? 'bald' : mine('hat', look)); set('shirt', first ? 'duck' : mine('shirt', look));
@@ -513,10 +532,10 @@
     document.querySelectorAll('#wardrobe fieldset').forEach(f => { f.hidden = f.querySelectorAll('label:not([hidden])').length < 2; });
     // how many there are stays a secret too
     $('setsNote').textContent = unlocked().length < Object.keys(SETS).length ? 'Unlock suits by finding secrets' : 'You found every secret!';
-    $('later').hidden = !fromHome;
-    $('outfit').value = outfit; dress(); show('booth', fromHome ? 'party' : 'booth');
+    $('later').hidden = !from;
+    $('outfit').value = outfit; dress(); show('booth', from || 'booth');
   }
-  Game.onBooth = () => booth(false);
+  Game.onBooth = () => booth('');
   $('boothForm').addEventListener('change', e => { if (e.target.type === 'radio') dress(); });
   $('outfit').addEventListener('input', () => { if (!changing) setOutfit($('outfit').value); dress(); });
   $('boothForm').addEventListener('submit', e => {
@@ -526,10 +545,10 @@
     setOutfit($('outfit').value); if (changing) return wear();
     getDressed(); show(null, 'play'); toast('Suits you! To the party!', 'mask');
   });
-  $('later').addEventListener('click', () => home());
+  $('later').addEventListener('click', () => { if (changing === 'party') return home(); wearLook(); openMenu('pause'); });
   // a new outfit also goes into an answer that's already on the guest list
   async function wear() {
-    const btn = $('boothForm').querySelector('.go'), name = outfit.trim(), me = guest;
+    const btn = $('boothForm').querySelector('.go'), name = outfit.trim(), me = guest, from = changing;
     let sent = true;
     if (guest.rsvp?.coming === 'yes' && guest.rsvp.goingAs !== name) {
       const a = { ...guest.rsvp, goingAs: name };
@@ -541,6 +560,7 @@
       keepDraft({ ...(draft() || guest.rsvp), goingAs: name });
     }
     if (guest.time && !guest.solo) store.set(scoreKey(), { ...store.get(scoreKey()), wear: true }); // the leaderboard shows what they wear, also without an RSVP
+    if (from === 'pause') { Game.dressed = true; $('menuNote').textContent = sent ? 'Suits you! Now finish your run.' : "Your new outfit didn't reach the guest list. Check your internet and wear it again."; return openMenu('pause'); }
     home({ icon: 'shirt', title: `Suits you, ${guest.name}!`, text: sent ? '' : "Your new outfit didn't reach the guest list. Check your internet and wear it again." });
   }
 
@@ -558,7 +578,7 @@
   $('toName').addEventListener('click', () => who('rsvp'));
   $('whoBack').addEventListener('click', () => show('title', 'title'));
   function enter(g) {
-    everyone = false; $('board').tBodies[0].replaceChildren();
+    $('board').tBodies[0].replaceChildren();
     const key = 'score:' + plain(g.name), here = store.get(key) || {};
     // the host's test runs, from before they were on the guest list, don't count
     if (g.host && !g.solo && here.runs) store.set(key, { ...here, runs: here.runs = here.runs.filter(r => r.counts) });
@@ -649,7 +669,7 @@
     $('back').textContent = known ? 'Back' : 'See invite'; $('back').dataset.icon = known ? 'left' : 'note';
     show('rsvp', Game.mode);
   }
-  $('back').addEventListener('click', () => Game.mode === 'pause' ? show('menu', 'pause') : Game.mode === 'party' ? home() : openScroll('rsvp'));
+  $('back').addEventListener('click', () => Game.mode === 'pause' ? openMenu('pause') : Game.mode === 'party' ? home() : openScroll('rsvp'));
   $('rsvpForm').addEventListener('input', () => { $('ifYes').hidden = coming() !== 'yes'; setOutfit($('goingAs').value); saveDraft(); });
   // the answer came through, or didn't, while they already went on: say so without interrupting
   function meanwhile(me, text) {
@@ -669,7 +689,7 @@
       if (guest === me) setOutfit(a.goingAs);
       const done = a.coming === 'yes' ? `See you there, ${me.name}!` : `Too bad, ${me.name}!`;
       if (!here()) meanwhile(me, `RSVP sent! ${done}`);
-      else if (Game.mode === 'pause') { $('menuNote').textContent = a.coming === 'yes' ? `${done} Now finish your run.` : `${done} You can still finish your run.`; show('menu', 'pause'); }
+      else if (Game.mode === 'pause') { $('menuNote').textContent = a.coming === 'yes' ? `${done} Now finish your run.` : `${done} You can still finish your run.`; openMenu('pause'); }
       else home(a.coming === 'yes' ? { icon: 'cake', title: done, text: Game.candles === 27 ? 'All 27 candles lit. Now go practise blowing them out.' : Game.candles ? `You lit ${Game.candles} of 27 candles. It's still a bit dark in here.` : 'The cake is still dark. Play to light all 27 candles.' }
         : { icon: 'bubble', title: done, text: 'A bit sad, but totally fine. Plans changed? Just change your RSVP.' });
     } catch { $('sendError').textContent = "That didn't send. Check your internet and try again."; if (!here()) meanwhile(me, "Your RSVP didn't send! Try again."); }
@@ -685,13 +705,11 @@
     $('homeIcon').replaceChildren(icon(top.icon)); $('homeTitle').textContent = top.title; $('homeText').textContent = top.text || '';
     stats('homeStats', top.stats || []);
     $('homeReply').textContent = guest.reply ? `${PARTY.host}: ${Emojis.tidy(guest.reply)}` : '';
-    $('myOutfit').textContent = Emojis.tidy(outfit) || 'No clue yet';
-    $('myRsvp').textContent = !guest.rsvp ? 'Not yet' : guest.rsvp.coming === 'yes' ? "I'm in" : "I can't";
     // the big button is the RSVP until there is one
     const answered = guest.host || !!guest.rsvp;
-    $('goRsvp').hidden = !guest.rsvp; $('switch').hidden = !!top.stats; $('homeRsvp').hidden = answered; $('again').classList.toggle('go', answered);
-    $('again').textContent = guest.time ? 'Play again' : 'Play';
-    wearLook();
+    $('homeRsvp').hidden = answered; $('again').classList.toggle('go', answered);
+    $('again').textContent = top.stats ? 'Play again' : 'Play'; $('again').dataset.icon = top.stats ? 'retry' : 'play';
+    wearLook(); navKeys();
     Sound.unlock(); if (Game.mode !== 'party') Sound.music('birthday');
     show('home', 'party'); board();
     if (Game.me && !store.get(metKey())) meet();
@@ -707,7 +725,7 @@
     later(POP.out, () => Sound.play('win'));
     setTimeout(() => { $('home').classList.remove('wait'); Game.pop = null; if (!$('home').hidden) $('home').querySelector('h2').focus({ preventScroll: true }); }, POP.done * 1000 / 60);
   }
-  $('goOutfit').addEventListener('click', () => booth(true));
+  $('goOutfit').addEventListener('click', () => booth('party'));
   $('goRsvp').addEventListener('click', rsvp);
   $('homeRsvp').addEventListener('click', rsvp);
   $('homeInvite').addEventListener('click', () => openScroll('home'));

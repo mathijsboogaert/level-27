@@ -10,6 +10,7 @@
     bigLeft: left, bigRight: flip(left), bigUp: turn(left),
     note: ['.XXXXXXXX', 'XXXXXXXXXX', '.X......X', '.X.XXXX.X', '.X......X', '.X.XXX..X', '.X......X', 'XXXXXXXXXX', '.XXXXXXXX'],
     home: ['...XX', '..XXXX', '.XXXXXX', 'XXXXXXXX', '.XXXXXX', '.XX..XX', '.XX..XX', '.XX..XX'],
+    options: ['......XXX', 'XXXXX.XXX.XX', '......XXX', '', '..XXX', 'X.XXX.XXXXXX', '..XXX'],
     pause: ['XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX'],
     music: ['..XXXXXX', '..XXXXXX', '..X....X', '..X....X', '..X....X', 'XXX..XXX', 'XXX..XXX', '.X....X'],
     send: ['XX', 'XXXXX', '.XXXXXXX', '.....XXXXX', '.XXXXXXX', 'XXXXX', 'XX'],

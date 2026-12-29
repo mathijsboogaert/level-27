@@ -30,7 +30,7 @@ button:disabled { opacity: .6; cursor: wait; }
 [data-icon]::before { content: ''; flex: none; background: center / 100% 100% no-repeat; }
 button, .answer span { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--px)); text-align: center; }
 button:not(.go), #jump { flex-direction: column; font: calc(8 * var(--px)) / calc(7 * var(--px)) 'Party Emoji', 'Party Small', 'Party Pixel', monospace; padding: calc(4 * var(--px)) calc(4 * var(--px)) calc(5 * var(--px)); min-width: var(--tap); }
-button.wide { flex-direction: row; gap: calc(4 * var(--px)); padding-inline: calc(8 * var(--px)); }
+button.wide:not(.go) { flex-direction: row; gap: calc(4 * var(--px)); padding-inline: calc(8 * var(--px)); }
 .go { gap: calc(4 * var(--px)); padding: calc(4 * var(--px)) calc(4 * var(--px)) calc(6 * var(--px)); }
 .blink { display: flex; }
 #play { padding-inline: calc(12 * var(--px)); gap: calc(5 * var(--px)); }
@@ -187,7 +187,7 @@ ul { list-style: none; padding: 0; }
 #board th:first-child { width: 100%; }
 #board th { padding-bottom: calc(3 * var(--px)); vertical-align: bottom; }
 #board th .icon { display: block; margin: auto; }
-#board th button { min-width: var(--tap); min-height: var(--tap); padding: 0; margin: 0; }
+#board th button { color: var(--white); min-width: var(--tap); min-height: var(--tap); padding: 0; margin: 0; }
 #board th button[aria-pressed=true] { background: #6a3b85; box-shadow: inset 0 0 0 var(--px) var(--yellow); }
 #board th { vertical-align: middle !important; }
 #board th + th + th { padding-left: calc(3 * var(--px)); }
@@ -207,7 +207,7 @@ ul { list-style: none; padding: 0; }
 #board .small { font: var(--small); padding-top: calc(4 * var(--px)); }
 #board .me .icon { --line: var(--ink); }
 /* the send button stays in view when the form is longer than the screen */
-#rsvp .row, #home .row { position: sticky; bottom: calc(-12 * var(--px)); background: var(--ink); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); margin-bottom: calc(-12 * var(--px)); }
+#rsvp .row { position: sticky; bottom: calc(-12 * var(--px)); background: var(--ink); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); margin-bottom: calc(-12 * var(--px)); }
 
 /* pause menu */
 #menu { width: min(100%, calc(180 * var(--px))); }
@@ -221,17 +221,41 @@ ul { list-style: none; padding: 0; }
 
 /* home: scores first, then what you can change */
 #home .stats { margin-bottom: calc(6 * var(--px)); }
+#home #homeText:has(+ #boardNote:not(:empty)) { margin-bottom: calc(2 * var(--px)); }
 #home p { margin-bottom: calc(6 * var(--px)); }
 #home table { margin-bottom: calc(5 * var(--px)); }
 #homeReply { background: var(--paper); color: var(--ink); padding: calc(5 * var(--px)) calc(6 * var(--px)); }
-#allScores { margin: 0 auto calc(6 * var(--px)); min-height: var(--tap); }
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: calc(5 * var(--px)); align-content: start; margin-bottom: calc(3 * var(--px)); }
-#home .card { flex-direction: row; justify-content: flex-start; align-items: flex-start; gap: calc(5 * var(--px)); padding: calc(6 * var(--px)) calc(5 * var(--px)) calc(7 * var(--px)); text-align: left; }
-.card > span { flex: 1; }
-.card::before { order: 9; }
-.card small { display: block; font: var(--small); color: #d9b8ee; padding-bottom: var(--px); }
-.card b { display: block; font: calc(8 * var(--px)) / calc(10 * var(--px)) 'Party Emoji', 'Party Pixel', monospace; overflow-wrap: anywhere; }
-.card[hidden] + *, .card:has(+ [hidden]) { grid-column: 1 / -1; }
+#home { display: flex; flex-direction: column; }
+#home > *, #home .cols > * { flex: none; }
+#home .cols { display: contents; }
+/* only the leaderboard scrolls, the buttons stay where they are */
+#home #list { position: relative; flex: 0 1 auto; min-height: calc(84 * var(--px)); max-height: calc(168 * var(--px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+#list thead th { position: sticky; top: 0; z-index: 1; background: var(--ink); }
+#home:has(#board:not([hidden])) #list table { margin-bottom: 0; }
+#list .quiet:not(:empty) { margin: calc(5 * var(--px)) 0; }
+#home:has(#list.more) .dock::before { content: ''; position: absolute; left: 50%; top: calc(-7 * var(--px)); margin-left: calc(-10 * var(--px)); width: calc(21 * var(--px)); height: calc(11 * var(--px)); pointer-events: none;
+  --c: linear-gradient(var(--yellow), var(--yellow)); background: var(--c) 50% calc(3 * var(--px)) / calc(9 * var(--px)) var(--px), var(--c) 50% calc(4 * var(--px)) / calc(7 * var(--px)) var(--px), var(--c) 50% calc(5 * var(--px)) / calc(5 * var(--px)) var(--px), var(--c) 50% calc(6 * var(--px)) / calc(3 * var(--px)) var(--px), var(--c) 50% calc(7 * var(--px)) / var(--px) var(--px), var(--ink); background-repeat: no-repeat; }
+#menuRsvp, #goRsvp { position: relative; }
+
+/* the fixed row: Dress up, RSVP, Invite, and Options or Home. Small keys, always in this order */
+.nav { display: flex; gap: calc(4 * var(--px)); margin-top: calc(5 * var(--px)); }
+.nav button { flex: 1 1 0; min-width: 0; min-height: calc(33 * var(--px)); justify-content: flex-end; padding: calc(3 * var(--px)) 0 calc(5 * var(--px)); gap: 0; }
+.nav button:not(.dress)::before { margin: auto; }
+.nav .face { height: calc(17 * var(--px)); margin: auto 0 calc(1 * var(--px)); display: flex; overflow: hidden; } /* a tall hat pushes the beard out of sight */
+.nav .face canvas { margin-top: auto; }
+/* whole art pixels, the last key takes what's left */
+@supports (width: round(down, 1px, 1px)) {
+  .nav { --n: 4; }
+  .nav:not(:has(> :nth-child(4 of :not([hidden])))) { --n: 3; }
+  .nav button { flex: 0 0 round(down, (100% - (var(--n) - 1) * 4 * var(--px)) / var(--n), var(--px)); }
+  .nav button:nth-last-child(1 of :not([hidden])) { flex: 1 1 0; }
+}
+.nav .new { background: var(--coral); color: var(--ink); box-shadow: inset 0 var(--px) #ffa79c, inset 0 calc(-2 * var(--px)) #c4474f; }
+.nav button .icon { position: absolute; right: calc(4 * var(--px)); top: calc(4 * var(--px)); color: #8fdc7c; }
+.nav .no .icon { color: #ff8a94; }
+.dock { position: relative; padding-top: calc(5 * var(--px)); }
+#restart, #switch { width: 100%; margin-top: calc(5 * var(--px)); }
+#options .go { margin-top: calc(5 * var(--px)); }
 
 /* messages during play: icon left, text next to it */
 #toast { top: calc(var(--tap) + 31 * var(--px)); display: flex; align-items: center; gap: calc(7 * var(--px)); text-align: left; }
@@ -243,8 +267,9 @@ ul { list-style: none; padding: 0; }
 .wide #facts > div:nth-child(2) { background: none; }
 .wide #facts > div:nth-child(3) { grid-column: 1 / -1; }
 .wide #home { width: min(100%, calc(330 * var(--px))); }
-.wide #home .cols { display: grid; grid-template-columns: 1fr calc(112 * var(--px)); column-gap: calc(10 * var(--px)); }
-.wide #home .cards { grid-template-columns: 1fr; }
+.wide #home .cols { flex: 0 1 auto; min-height: calc(84 * var(--px)); grid-template-rows: minmax(0, 1fr); display: grid; grid-template-columns: calc(120 * var(--px)) 1fr; column-gap: calc(10 * var(--px)); }
+.wide .dock { display: flex; flex-direction: row-reverse; align-items: stretch; gap: calc(5 * var(--px)); }
+.wide .dock .row { flex: 1; } .wide .dock .nav { flex: 1.2; margin: 0; }
 
 /* how to play, in the sky */
 #hint { position: absolute; left: 0; right: 0; margin: 0; display: flex; justify-content: center; align-items: center; gap: calc(4 * var(--px)); color: var(--ink); }

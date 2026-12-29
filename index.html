@@ -19,7 +19,7 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="stylesheet" href="emojis.css?v=69b3bcf1">
-<link rel="stylesheet" href="style.css?v=53785479">
+<link rel="stylesheet" href="style.css?v=2d3f7042">
 </head>
 <body data-mode="title">
 <main id="app">
@@ -59,17 +59,20 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
   <div class="roll"></div>
 </section>
 
+<!-- pause during a run, options from home -->
 <section id="menu" class="panel" hidden>
-  <h2 tabindex="-1" class="head"><i data-pic="stopwatch"></i><span>Paused</span></h2>
+  <h2 tabindex="-1" class="head"><span id="menuIcon" class="slot"></span><span id="menuTitle"></span></h2>
   <p id="menuNote" role="status"></p>
-  <button id="resume" type="button" class="go" data-icon="play">Keep going</button>
-  <div class="keys2">
-    <button id="restart" type="button" data-icon="retry">Restart</button><button id="menuInvite" type="button" data-icon="note">Invite</button><button id="menuRsvp" type="button" data-icon="mail">RSVP</button><button id="menuHome" type="button" data-icon="home">Home</button>
+  <div id="paused">
+    <button id="resume" type="button" class="go" data-icon="play">Keep going</button>
+    <button id="restart" type="button" class="wide" data-icon="retry">Restart</button>
+    <div class="nav"><button id="menuDress" type="button" class="dress"><span class="face"></span><span>Dress up</span></button><button id="menuRsvp" type="button" class="answered" data-icon="mail">RSVP</button><button id="menuInvite" type="button" data-icon="note">Invite</button><button id="menuHome" type="button" data-icon="home">Home</button></div>
   </div>
   <div class="keys2">
     <button id="musicKey" type="button" data-icon="music"></button><button id="soundKey" type="button" data-icon="sound"></button>
   </div>
   <button id="polderKey" type="button" class="wide" data-icon="mill" hidden></button>
+  <div id="options"><button id="switch" type="button" class="wide" data-icon="person">Not you?</button><button id="optionsBack" type="button" class="go" data-icon="left">Back</button></div>
 </section>
 
 <section id="rent" class="panel low" hidden>
@@ -146,7 +149,7 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
   </form>
 </section>
 
-<!-- home: after a run, after an answer, and when a player comes back -->
+<!-- home: the main menu, also after a run, an answer, and when a player comes back -->
 <section id="home" class="panel low" hidden>
   <h2 tabindex="-1" class="head"><span id="homeIcon" class="slot"></span><span id="homeTitle"></span></h2>
   <div class="cols">
@@ -154,17 +157,17 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
       <p id="homeReply" class="box"></p>
       <div id="homeStats" class="stats"></div>
       <p id="homeText"></p>
-      <table id="board"><thead><tr><th scope="col" id="boardTitle"></th><th scope="col"><button id="byTime" type="button" aria-label="Fastest first"><i data-pic="stopwatch"></i></button></th><th scope="col"><button id="byPoints" type="button" aria-label="Most points first"><i data-pic="star"></i></button></th></tr></thead><tbody></tbody></table>
-      <button id="allScores" type="button" class="wide" data-icon="podium">All scores</button>
       <p id="boardNote"></p>
+    </div>
+    <div id="list" tabindex="0" role="region" aria-label="Leaderboard">
+      <table id="board"><thead><tr><th scope="col" id="boardTitle"></th><th scope="col"><button id="byTime" type="button" aria-label="Fastest first"><i data-pic="stopwatch"></i></button></th><th scope="col"><button id="byPoints" type="button" aria-label="Most points first"><i data-pic="star"></i></button></th></tr></thead><tbody></tbody></table>
       <p id="boardSmall" class="quiet"></p>
     </div>
-    <div class="cards">
-      <button id="goOutfit" type="button" class="card" data-icon="pencil"><i data-pic="mask"></i><span><small>Your outfit</small><b id="myOutfit"></b></span></button>
-      <button id="goRsvp" type="button" class="card" data-icon="pencil"><i data-pic="scroll"></i><span><small>Your RSVP</small><b id="myRsvp"></b></span></button>
-    </div>
   </div>
-  <div class="row"><button id="switch" type="button" data-icon="left">Not you?</button><button id="homeInvite" type="button" data-icon="note">Invite</button><button id="again" type="button" data-icon="retry">Play again</button><button id="homeRsvp" type="button" class="go" data-icon="mail">RSVP</button></div>
+  <div class="dock">
+    <div class="row"><button id="again" type="button" data-icon="retry">Play again</button><button id="homeRsvp" type="button" class="go" data-icon="mail">RSVP</button></div>
+    <div class="nav"><button id="goOutfit" type="button" class="dress"><span class="face"></span><span>Dress up</span></button><button id="goRsvp" type="button" class="answered" data-icon="mail">RSVP</button><button id="homeInvite" type="button" data-icon="note">Invite</button><button id="homeOptions" type="button" data-icon="options">Options</button></div>
+  </div>
 </section>
 
 <script src="party.js?v=e2288f68"></script>
@@ -173,11 +176,11 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <script src="costumes.js?v=468886db"></script>
 <script src="icons.js?v=453ea19e"></script>
 <script src="emojis.js?v=3c414dc6"></script>
-<script src="buttons.js?v=a4eb0f41"></script>
+<script src="buttons.js?v=56a32ef6"></script>
 <script src="extras.js?v=0e862723"></script>
 <script src="secrets.js?v=31f9e879"></script>
 <script src="polder.js?v=5d61521b"></script>
 <script src="game.js?v=f2d0d476"></script>
-<script src="ui.js?v=c31a68e8"></script>
+<script src="ui.js?v=95d567b4"></script>
 </body>
 </html>
