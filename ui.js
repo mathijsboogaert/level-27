@@ -738,7 +738,7 @@
     e.preventDefault();
     const a = values(), btn = $('send'), me = guest, key = draftKey(), here = () => guest === me && !$('rsvp').hidden; // they can walk away while it's sending
     fields.forEach(f => { a[f] = a[f].trim(); });
-    if (a.coming !== 'yes') a.goingAs = a.bringing = '';
+    if (a.coming !== 'yes') a.goingAs = '';
     btn.disabled = true; btn.textContent = 'Sending'; $('sendError').textContent = '';
     try {
       const r = await ask({ action: 'save', name: me.name, rsvp: a });

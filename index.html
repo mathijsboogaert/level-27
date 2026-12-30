@@ -139,8 +139,7 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
     <div id="ifYes" hidden>
       <label for="goingAs" class="with"><i data-pic="mask"></i>Going as</label>
       <input id="goingAs" autocomplete="off" maxlength="60" placeholder="Chess queen? Dice?">
-      <label for="bringing" class="with"><i data-pic="cup"></i>Bringing anything?</label>
-      <input id="bringing" autocomplete="off" maxlength="160" placeholder="Snacks? A trombone?">
+      <input id="bringing" type="hidden"><!-- not asked anymore. Who already answered keeps that answer in the guest list -->
     </div>
     <label for="message" class="with"><i data-pic="bubble"></i>Message for Mathijs</label>
     <textarea id="message" rows="3" maxlength="400" placeholder="Want to bring a +1? Plead your case here"></textarea>
@@ -180,6 +179,6 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <script src="secrets.js?v=a690e3ee"></script>
 <script src="polder.js?v=5d61521b"></script>
 <script src="game.js?v=d8ab231d"></script>
-<script src="ui.js?v=2f4f5943"></script>
+<script src="ui.js?v=1b891e54"></script>
 </body>
 </html>
