@@ -1,6 +1,6 @@
 // The level, physics and drawing. ui.js tells it who is playing and when to start.
 const T = 16, ROWS = 13, GROUND = 11, END_W = 178, LEVEL_W = 192, // the street seems to end at END_W
-  HOUSE_X = 166, SIGN_X = 174, BOOTH_X = 155, START_X = 18.5;
+  HOUSE_X = 166, SIGN_X = 175.5, BOOTH_X = 155, START_X = 18.5;
 
 const LEVEL = {
   gaps: [[30, 2], [57, 3], [84, 3], [90, 2], [118, 3], [183, 4]],
@@ -200,7 +200,7 @@ const levelArt = (() => {
   const piece = (art, x, h, color) => paint(c, art, x * T, top - h, { ...PAL, X: color, x: mix(color, INK, 0.35), l: mix(color, '#ffffff', 0.45) });
   const token = (x, color) => piece(PAWN, x, 14, color);
   token(61, '#e5344e'); token(122, '#7a3fc0');
-  ogreSign(SIGN_X * T, top); boulder((SIGN_X + 2) * T - 2, top);
+  ogreSign(SIGN_X * T, top); boulder(180.6 * T | 0, top);
 
   [[93, 'heart'], [106.5, 'diamond']].forEach(([x, suit]) => {
     const px = Math.round(x * T), ink = suit === 'heart' || suit === 'diamond' ? '#e5344e' : INK;
@@ -282,12 +282,12 @@ const levelArt = (() => {
   function ogreSign(x, y) { // past the house: someone lives there. Four rough planks on a post
     R(INK, x + 13, y - 14, 6, 14); R('#9a5a2c', x + 14, y - 14, 4, 14); R('#c98a4b', x + 14, y - 14, 1, 14); R('#54291b', x + 14, y - 14, 4, 2);
     const planks = [[0, 8, 1, 2], [8, 8, 0, 0], [16, 7, 2, 1], [23, 9, 0, 3]]; // from, width, how much shorter at the top and at the bottom
-    for (const [a, w, t, b] of planks) R(INK, x + a - 1, y - 50 + t, w + 2, 38 - t - b);
+    for (const [a, w, t, b] of planks) R(INK, x + a - 1, y - 48 + t, w + 2, 36 - t - b);
     for (const [a, w, t, b] of planks) {
-      const h = 36 - t - b, up = y - 49 + t; R('#d9a066', x + a, up, w, h); R('#f0c48a', x + a, up, w, 1); R('#b87a44', x + a, up + h - 1, w, 1); if (a) R('#b87a44', x + a, up + 1, 1, h - 1);
+      const h = 34 - t - b, up = y - 47 + t; R('#d9a066', x + a, up, w, h); R('#f0c48a', x + a, up, w, 1); R('#b87a44', x + a, up + h - 1, w, 1); if (a) R('#b87a44', x + a, up + 1, 1, h - 1);
       R('#c48c54', x + a + 3, up + 3, 1, 9); R('#c48c54', x + a + 5, up + 16, 1, 11);
     }
-    const colors = { a: '#90b35b', b: '#61200f', c: '#478536', d: '#e6e3d1' }; paint(c, OGRE_SIGN.slice(0, 7), x + 3, y - 46, colors); paint(c, OGRE_SIGN.slice(7), x + 3, y - 37, colors); // the word, a bit of air, the face
+    paint(c, OGRE_SIGN, x + 3, y - 44, { a: '#90b35b', b: '#61200f', c: '#478536', d: '#e6e3d1' });
   }
   function boulder(x, y) {
     paint(c, ['......ooooooo', '....oolllllmoo', '...olllllmmmmmo', '..olllmmmmmmmmdo', '.olllmmmmmsmmmddo', '.ollmmmmmssmmmmddo', 'ollmmmmmmsmmmmmdddo', 'olmmmsmmmmmmmmmdddo', 'olmmssmmmmmmddmdddo', 'ommmmmmmmmmdddddddo', 'omgmmmmmmdddddggddo', 'oggggmmdddddggGGgdo', 'oGgGGggooooogGGGGGo'], x, y - 13, { o: INK, l: '#c9d3dc', m: '#9aa5b4', d: '#6f7a8c', s: '#7f8b99', g: '#52c9a0', G: '#2b9a83' });
@@ -395,7 +395,7 @@ const blocked = (x, y, w, h) => overlaps(x, y, w, h, k => k !== 'plank');
 // Until you're past the house a phone shows half of the sign there, no more
 const camEnd = () => { const past = P.x / T - HOUSE_X - 4.4; return (Secrets.under ? LEVEL_W : VW < 280 ? Math.min(LEVEL_W, SIGN_X + 1 + Math.max(0, past) * 2.5) : past > 0 ? LEVEL_W : END_W) * T - VW; };
 // you walk at 40% of the view. Near the front door it looks a bit further ahead, so the sign shows before you go in, also at full speed
-const camAhead = () => 0.4 - 0.16 * Math.max(0, Math.min(1, (P.x / T - 157) / 6, (182 - P.x / T) / 8));
+const camAhead = () => 0.4 - 0.23 * Math.max(0, Math.min(1, (P.x / T - 157) / 6, (182 - P.x / T) / 8));
 // A position that isn't a number would pass every distance check below and stop the drawing. So: back to the last good one
 const good = { x: 0, y: 0, cam: 0 };
 function steady() {
