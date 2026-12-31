@@ -136,6 +136,8 @@ const CLOUDS = [[58, 20, [[12, 14, 7], [23, 9, 9], [36, 11, 8], [47, 15, 6]]], [
   const inside = (x, y) => y >= 0 && y < h - 1 && blobs.some(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < r * r + 1);
   return Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => !inside(x, y) ? '.' : !inside(x + 1, y - 2) || !inside(x, y - 2) ? '1' : y > h - 5 || (y > h - 7 && (x + y) % 2) ? '3' : '2').join(''));
 });
+// the sign on the way to the swamp, as Mathijs drew it: a green, b red, c shadow, d white
+const OGRE_SIGN = ['.................bb', '.bbbb...b....b...b.b.bb', '..b.b.bb.b...b...bb..b', '..bb..b..b.b.b.b.b.b.bb', '..b.b.bb..b.b.b.b..b.b', '..b.b.b.......bbb....bbb', '.bbb..bb.....b...b', '', '...........aaaaaa', '..........aaaaaaaaa', '..a......aaaaaaaaaaa', '.aaa....aacccaaaccca...aa', 'accaaaaaacdddcacdbdda..aca', 'ccaaaaaaacbbcaaddbddaaaacc', '.a....aaaccccaaaaaaaaaaaac', '......aaaaaaacaaaaaaaaa..a', '.....aaaaaaacaaaaaaaaaa', '....caadddddaccaadddddaa', '...ccabbbbdddbdbdbbbbbaa', '...caabbbbbdbdbdbbbbbbaaa', '...caadddddacccaadddddaaa', '...caaccccccaaaccccaaaaaa', '...ccaaaaaaacaaaaaaaaaaaa', '...ccaaaaaaacaaaaaaaaaaac', '....ccaaaaaaacaaaaaaaaac', '....ccccaaaaaaaaaaaaaac', '......ccccccaaaaaaaaaa', '.........ccccccccaa'];
 const SUITS = {
   heart: ['.aR.RR', 'aRRRRRr', 'RRRRRRr', 'RRRRRRr', '.RRRRr', '..RRr', '...r'],
   spade: ['...o', '..ooo', '.ooooo', 'ooooooo', 'ooooooo', '.o.o.o', '..ooo'],
