@@ -587,7 +587,7 @@
     // one thing is nothing to choose from
     document.querySelectorAll('#wardrobe fieldset').forEach(f => { f.hidden = f.querySelectorAll('label:not([hidden])').length < 2; });
     // how many there are stays a secret too
-    $('setsNote').textContent = unlocked().length < Object.keys(SETS).length ? 'Unlock suits by finding secrets' : 'You found every secret!';
+    $('setsNote').textContent = unlocked().length < Object.keys(SETS).length ? 'Unlock suits by finding secrets' : 'You collected all the suits!';
     $('later').hidden = !from;
     $('outfit').value = outfit; if (skin && picked('who') === 'me' && !reducedMotion) unveil(); dress(); show('booth', from || 'booth');
   }
