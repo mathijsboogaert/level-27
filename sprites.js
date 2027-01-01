@@ -57,6 +57,7 @@ const SHIRTS = [
   // drawn by Mathijs, with a monocle, a moustache and a cane in the front hand
   { id: 'banker', name: 'Banker suit', colors: { t: '#1f1b1b', h: '#575050' }, cane: true, torso: ['otttWWttto', 'ottttWttto', 'otttttttto', 'otttttttto', 'oohhhhhhoo'],
     face: ['', '', '', '', '', '.........gg', '........g..g', '........g..g', '.........gg', '....W.WWWW.W', '.....WWWWWW'], // the monocle and moustache by themselves, for the guests' own heads
+    smallEye: ['', '', '', '', '', '........ggg', '.......gW.Wg', '.......gW.Wg', '........ggg', '....W.WWWW.W', '.....WWWWWW'], // the same around an eye of one pixel wide, without white
     head: ['....oooooo', '..oossssssoo', '.osssssssssso', 'osssssssssssso', 'osssssssssssso', 'ossssssssggsso', 'ossWosssgWogso', 'ossWosssgWogso', 'oeseeeeeeggseo', 'opeWeWWWWeWepo', 'opppWWWWWWpppo', '.oppppmmppppo', '..oppppppppo', '...oooooooo'] },
   // drawn by Mathijs: no arms, and feet that move by themselves
   { id: 'creeper', name: 'Creeper suit', colors: { D: '#1d5e1f', d: '#368739', l: '#41a644' }, body: ['oDdDdlDo', 'odDlDddo', 'odldDddo'], feet: [['oodDl', 'odddd', 'odldo', 'oDdlo', 'ooooo'], ['ddDoo', 'dDldo', 'oddlo', 'oDdDo', 'ooooo']] },
@@ -220,7 +221,7 @@ function heroSprite(look, pose = 'idle') {
   if (pose === 'head') { x.clearRect(0, 0, 32, 40); if (guest && !block14) guestHead(false); } // only the head, with all its hair
   if (guest) {
     if (block14) paint(x, blockHead(guest), 9 + hx, 18 + hy, face); else guestHead(true);
-    if (shirt.face && !block14) paint(x, shirt.face, 9 + hx, 18 + hy, face);
+    if (shirt.face && !block14) paint(x, guest.rows[6 - guest.at[1]][9 - guest.at[0]] === 'o' ? shirt.smallEye : shirt.face, 9 + hx, 18 + hy, face);
   } else paint(x, hat.head || own?.head || shirt.head || HEAD, 9 + hx, 18 + hy, skin);
   if (hat.art) { const [ox, oy, rows] = hat.art; paint(x, rows, 9 + hx + ox, 18 + hy + oy, { ...bright, ...hat.colors }); }
   return heroCache[key] = c;
