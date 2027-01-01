@@ -113,6 +113,13 @@ input:not([type=radio]), textarea { width: 100%; min-height: var(--tap); backgro
 .more + .page + .row::before, .more + .row::before { content: ''; position: absolute; left: 50%; top: calc(-8 * var(--px)); margin-left: calc(-10 * var(--px)); width: calc(21 * var(--px)); height: calc(11 * var(--px)); pointer-events: none;
   --c: linear-gradient(#b3213a, #b3213a); background: var(--c) 50% calc(3 * var(--px)) / calc(9 * var(--px)) var(--px), var(--c) 50% calc(4 * var(--px)) / calc(7 * var(--px)) var(--px), var(--c) 50% calc(5 * var(--px)) / calc(5 * var(--px)) var(--px), var(--c) 50% calc(6 * var(--px)) / calc(3 * var(--px)) var(--px), var(--c) 50% calc(7 * var(--px)) / var(--px) var(--px), var(--paper); background-repeat: no-repeat; }
 #sheet .row { flex: none; padding-top: calc(4 * var(--px)); }
+/* the invite asks right away: yes and no next to each other, not sure below */
+#quick { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: calc(4 * var(--px)); }
+#quick p { grid-column: 1 / -1; margin: 0; text-align: center; color: #b3213a; }
+#quick button:is(:not(.go), .go) { width: auto; min-width: 0; max-width: none; }
+#quick button:not(.go) { flex-direction: row; font: inherit; text-transform: none; color: var(--white); min-height: calc(21 * var(--px)); }
+#quick [data-answer=""] { grid-column: 1 / -1; }
+.wide #quick { grid-template-columns: repeat(3, 1fr); } .wide #quick [data-answer=""] { grid-column: auto; }
 dl { margin-bottom: calc(8 * var(--px)); }
 dt { color: #b3213a; } dd { margin: 0 0 calc(6 * var(--px)); }
 

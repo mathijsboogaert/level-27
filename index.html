@@ -19,7 +19,7 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="stylesheet" href="emojis.css?v=69b3bcf1">
-<link rel="stylesheet" href="style.css?v=f1ff1666">
+<link rel="stylesheet" href="style.css?v=721d5f6a">
 </head>
 <body data-mode="title">
 <main id="app">
@@ -54,7 +54,9 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
       <p id="tip"></p>
       <ul id="rules" class="icons"></ul>
     </div>
-    <div class="row"><button id="continue" type="button" class="go"><span id="continueText">Continue</span> <span class="blink" data-icon="right"></span></button></div>
+    <div class="row">
+      <div id="quick" role="group" aria-labelledby="quickAsk" hidden><p id="quickAsk">Are you coming?</p><button type="button" class="go" data-answer="yes" data-icon="check">I'm in</button><button type="button" data-answer="no" data-icon="cross">I can't</button><button type="button" data-answer="">Not sure yet</button></div>
+      <button id="continue" type="button" class="go"><span id="continueText">Continue</span> <span class="blink" data-icon="right"></span></button></div>
   </div>
   <div class="roll"></div>
 </section>
@@ -179,6 +181,6 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 <script src="secrets.js?v=a690e3ee"></script>
 <script src="polder.js?v=5d61521b"></script>
 <script src="game.js?v=5e2eda27"></script>
-<script src="ui.js?v=98d54495"></script>
+<script src="ui.js?v=5db4846d"></script>
 </body>
 </html>

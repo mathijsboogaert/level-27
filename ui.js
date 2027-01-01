@@ -399,7 +399,7 @@
   function navKeys() {
     const r = guest.rsvp, skin = Game.me && store.get(skinKey()), suit = !skin && store.get(newKey());
     for (const id of ['menuRsvp', 'goRsvp']) { $(id).replaceChildren('RSVP', ...(r ? [icon(r.coming === 'yes' ? 'check' : 'cross')] : [])); $(id).classList.toggle('no', r?.coming === 'no'); $(id).setAttribute('aria-label', !r ? 'RSVP' : r.coming === 'yes' ? "RSVP: I'm in" : "RSVP: I can't"); }
-    $('menuRsvp').hidden = !!guest.host; $('goRsvp').hidden = !r || !!guest.host; // at home the big yellow button is the RSVP until there is one
+    $('menuRsvp').hidden = !!guest.host; $('goRsvp').hidden = !r || !!guest.host || !!(r.coming === 'yes' && store.get(quickKey())); // at home the big yellow button is the RSVP until there is one
     document.querySelectorAll('.dress').forEach(b => { b.classList.toggle('new', !!(skin || suit)); b.firstElementChild.replaceChildren(SETS[suit] ? wearing(suit) : portrait(skin ? Game.me : Game.costume)); b.lastElementChild.textContent = skin ? 'New skin!' : suit ? 'New suit!' : 'Dress up'; });
   }
   $('menuDress').addEventListener('click', () => booth('pause'));
@@ -427,8 +427,10 @@
 
   // ---- the scroll ----
   let afterScroll = 'play'; // carry on playing, or back to the RSVP or home
+  let asking = false; // the first time, the invite asks right away if they're coming
   function openScroll(next) {
     afterScroll = next;
+    asking = next === 'play' && !guest.host && !guest.rsvp;
     $('intro').textContent = PARTY.intro; $('tip').textContent = PARTY.gameTip;
     $('rules').replaceChildren(...PARTY.gameRules.map(([name, text]) => { const li = document.createElement('li'); li.append(icon(name), el('p', text)); return li; }));
     turnPage(1);
@@ -455,6 +457,7 @@
   function turnPage(n) {
     $('continue').querySelector('.blink').hidden = afterScroll !== 'play';
     $('page1').hidden = n !== 1; $('page2').hidden = n !== 2;
+    $('quick').hidden = !asking || n !== 1; $('continue').hidden = !$('quick').hidden;
     $('continueText').textContent = afterScroll !== 'play' ? 'Back' : n === 1 ? 'Continue' : "Let's go";
     if (n === 2) $('page2').querySelector('h2').focus();
     measure();
@@ -464,8 +467,30 @@
     if (afterScroll === 'home') return home();
     if (afterScroll === 'menu') return openMenu('pause');
     if (!$('page1').hidden) return turnPage(2);
-    Game.hasScroll = true; Sound.unlock(); Sound.music('walk'); show(null, 'play'); toast('27 candles. Get them all!', 'candle');
+    Game.hasScroll = true; Sound.unlock(); Sound.music('walk'); show(null, 'play'); late ? toast(late, 'scroll', 4000) : toast('27 candles. Get them all!', 'candle'); late = '';
   });
+  // one tap on the invite is an RSVP, in case they don't finish the game. Costume and message come at the end.
+  // Not sure yet sends nothing, then the RSVP just stays open
+  const quickKey = () => 'quick:' + plain(guest.name);
+  let late = ''; // it didn't send while they were still reading
+  $('quick').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const to = b.dataset.answer; late = '';
+    if (to) { $('tip').textContent = to === 'yes' ? 'See you there! For now, enjoy the pre-party.' : 'Too bad! You can still enjoy the pre-party.'; quickSend(to); }
+    turnPage(2);
+  });
+  async function quickSend(to) {
+    const me = guest, a = { coming: to, goingAs: to === 'yes' ? outfit.trim() : '', bringing: '', message: '' };
+    let sent = false;
+    try { sent = (await ask({ action: 'save', name: me.name, rsvp: a })).ok; } catch {}
+    if (guest !== me) return;
+    const d = draft();
+    if (sent) { me.rsvp = a; store.set(quickKey(), to === 'yes'); }
+    if (d || !sent) keepDraft({ ...a, ...d, coming: to }); // what they typed before stays, and so does an answer that didn't send
+    if (sent) return Game.mode === 'pause' && navKeys();
+    const text = "Your RSVP didn't send! Try again in the menu.";
+    if (Game.mode === 'scroll') late = text; else meanwhile(me, text);
+  }
 
   // ---- dressing room: the sign above the door shows what they type ----
   let outfit = '';
@@ -718,7 +743,7 @@
     $('rsvpWhen').lastElementChild.textContent = `${PARTY.when}${PARTY.time ? ', ' + PARTY.time : ''}. ${PARTY.where}`;
     if (outfit.trim()) d.goingAs = outfit; // fresh from the dressing room
     $('hello').textContent = `Hi ${guest.name}!`;
-    $('status').textContent = !r ? '' : r.coming === 'yes' ? `You're in${r.goingAs ? ` as ${Emojis.tidy(r.goingAs)}` : ''}! New plan? Change it below.` : "You can't make it, and that's okay. Plans changed? Change it below.";
+    $('status').textContent = !r ? '' : r.coming === 'yes' && store.get(quickKey()) ? "You're in! Anything to add?" : r.coming === 'yes' ? `You're in${r.goingAs ? ` as ${Emojis.tidy(r.goingAs)}` : ''}! New plan? Change it below.` : "You can't make it, and that's okay. Plans changed? Change it below.";
     $('reply').textContent = guest.reply ? `${PARTY.host}: ${Emojis.tidy(guest.reply)}` : '';
     document.querySelectorAll('input[name=coming]').forEach(i => { i.checked = i.value === d.coming; });
     fields.forEach(f => { $(f).value = d[f] || ''; });
@@ -743,7 +768,7 @@
     try {
       const r = await ask({ action: 'save', name: me.name, rsvp: a });
       if (!r.ok) throw new Error(r.reason);
-      me.rsvp = a; store.set(key, null);
+      me.rsvp = a; store.set(key, null); store.set('quick:' + plain(me.name), null);
       if (guest === me) setOutfit(a.goingAs);
       const done = a.coming === 'yes' ? `See you there, ${me.name}!` : `Too bad, ${me.name}!`;
       if (!here()) meanwhile(me, `RSVP sent! ${done}`);
@@ -764,8 +789,8 @@
     stats('homeStats', top.stats || []);
     $('homeReply').textContent = guest.reply ? `${PARTY.host}: ${Emojis.tidy(guest.reply)}` : '';
     // the big button is the RSVP until there is one
-    const answered = guest.host || !!guest.rsvp;
-    $('homeRsvp').hidden = answered; $('again').classList.toggle('go', answered);
+    const quick = guest.rsvp?.coming === 'yes' && store.get(quickKey()), answered = guest.host || !!guest.rsvp && !quick; // said yes on the invite: costume and message are still open
+    $('homeRsvp').hidden = answered; $('homeRsvp').textContent = quick ? 'Finish RSVP' : 'RSVP'; $('again').classList.toggle('go', answered);
     $('again').textContent = top.stats ? 'Play again' : 'Play'; $('again').dataset.icon = top.stats ? 'retry' : 'play';
     wearLook(); navKeys();
     Sound.unlock(); if (Game.mode !== 'party') Sound.music('birthday');
