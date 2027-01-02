@@ -4,7 +4,9 @@
   const store = { get: k => { try { return JSON.parse(localStorage.getItem('party27:' + k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('party27:' + k, JSON.stringify(v)); } catch {} } };
   const el = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
   // numbers as tiles: [icon, value, what it is]
-  const stats = (id, list) => $(id).replaceChildren(...list.map(([name, value, what]) => { const d = document.createElement('div'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${what}: ${value}`); d.append(icon(name), el('span', String(value))); return d; }));
+  // a time with its decimals in small letters
+  const timed = text => { const s = document.createElement('span'), d = document.createElement('span'), at = text.indexOf('.'); d.className = 'dec'; d.textContent = text.slice(at); s.append(text.slice(0, at), d); return s; };
+  const stats = (id, list) => $(id).replaceChildren(...list.map(([name, value, what]) => { const d = document.createElement('div'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${what}: ${value}`); d.append(icon(name), name === 'stopwatch' ? timed(value) : el('span', String(value))); return d; }));
   const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s-]+/g, ' ').trim();
   const starts = (name, typed) => { const n = plain(name), t = plain(typed); return !!t && (n.startsWith(t) || n.split(' ').some(w => w.startsWith(t))); };
   let guest = null; // { name, rsvp, reply, time, points, host, solo }. solo = the host, without a row in the guest list
@@ -179,7 +181,8 @@
 
   // ---- score: best time and most points, on this device at once and in the guest list right after ----
   const PENALTY = 5; // seconds per candle you left behind
-  const clock = sec => { const t = Math.round(sec * 10); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}.${t % 10}`; };
+  const FINE = 11.5; // below this the top of the board is so close that it gets two decimals
+  const clock = sec => { const d = Math.round(sec * 100) < FINE * 100 ? 2 : 1, t = Math.round(sec * 10 ** d), s = Math.floor(t / 10 ** d); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${String(t % 10 ** d).padStart(d, '0')}`; };
   const scoreKey = () => 'score:' + plain(guest.name);
   // Runs wait on this device until the guest list has them. It checks each one (see guest-list.gs) and only the
   // guest list knows the real best: a score that's deleted there stays deleted.
@@ -242,10 +245,11 @@
       if (x.out) name.append(Object.assign(el('span', ', not coming'), { className: 'hide' })); // the grey, for who can't see it
       const who = document.createElement('td'), line = document.createElement('div'), place = ['first', 'second', 'third'][x.place - 1];
       line.append(place ? icon(place) : el('span', String(x.place)), figure(x), name); who.append(line);
-      tr.append(who, el('td', clock(x.time)), Object.assign(el('td', x.points), { className: 'small' }));
+      const time = el('td'); time.append(timed(clock(x.time)));
+      tr.append(who, time, Object.assign(el('td', x.points), { className: 'small' }));
       return tr;
     }));
-    const next = rows[at - 1], ahead = next && (byPoints ? `${next.points - rows[at].points + 1} points more` : `${(Math.ceil((rows[at].time - next.time) * 10) / 10 + 0.1).toFixed(1)} s faster`);
+    const next = rows[at - 1], ahead = next && (byPoints ? `${next.points - rows[at].points + 1} points more` : `${next.time < FINE ? (rows[at].time - next.time + 0.01).toFixed(2) : (Math.ceil((rows[at].time - next.time) * 10) / 10 + 0.1).toFixed(1)} s faster`);
     $('boardNote').textContent = (next ? `${ahead} and ${called(next)} is toast. ` : '') + (says || (rows.length ? '' : 'Nobody has finished yet. Be the first!'));
     $('board').hidden = !rows.length;
     measure();
@@ -255,7 +259,7 @@
   }
   for (const [id, points] of [['byTime', false], ['byPoints', true]]) $(id).addEventListener('click', () => { byPoints = points; showBoard(); });
   function finish() {
-    const missed = 27 - Game.candles, secrets = Secrets.found.size, time = Math.round(Math.max(11, Game.ticks / 60 + missed * PENALTY - secrets * SECRET_SECONDS) * 10) / 10, before = guest.time, pointsBefore = guest.points;
+    const missed = 27 - Game.candles, secrets = Secrets.found.size, time = Math.round(Math.max(1, Game.ticks / 60 + missed * PENALTY - secrets * SECRET_SECONDS) * 100) / 100, before = guest.time, pointsBefore = guest.points;
     if (!before || time < before || !Fun.ghost) store.set('ghost:' + plain(guest.name), { path: Fun.rec, splits: Fun.splits }); // race this run next time
     guest.time = before ? Math.min(before, time) : time;
     guest.points = Math.max(guest.points || 0, Game.points);
@@ -267,7 +271,7 @@
     home({ title: !missed ? 'You beat the game!' : before && time < before ? 'New best time!' : 'You made it!', stats: [['stopwatch', clock(time), 'Time'], ['star', Game.points, 'Points']],
       text: (missed ? `+${missed * PENALTY} s for ${missed} missed ${missed === 1 ? 'candle' : 'candles'}.` : '') + (secrets ? ` -${secrets * SECRET_SECONDS} s for ${secrets} ${secrets === 1 ? 'secret' : 'secrets'}.` : '') });
   }
-  setInterval(() => { if (Game.mode === 'play') { $('clock').textContent = clock(Game.ticks / 60).slice(0, -2); $('points').textContent = Game.points; } }, 100);
+  setInterval(() => { if (Game.mode === 'play') { $('clock').textContent = clock(Game.ticks / 60).split('.')[0]; $('points').textContent = Game.points; } }, 100);
 
   // ---- how to play: in the sky, the first time on this device ----
   let cue = '';

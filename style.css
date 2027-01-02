@@ -217,6 +217,8 @@ ul { list-style: none; padding: 0; }
 .called small { display: block; font: var(--small); text-transform: uppercase; opacity: .75; }
 .figure { flex: none; width: calc(20 * var(--px)); margin-left: calc(2 * var(--px)); image-rendering: pixelated; }
 #board .small { font: var(--small); padding-top: calc(4 * var(--px)); }
+.dec { display: inline-block; font: var(--small); line-height: 0; }
+#board .dec { min-width: calc(10 * var(--px)); text-align: left; } /* room for two, so the points line up */
 #board .me .icon { --line: var(--ink); }
 /* the send button stays in view when the form is longer than the screen */
 #rsvp .row { position: sticky; bottom: calc(-12 * var(--px)); background: var(--ink); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); margin-bottom: calc(-12 * var(--px)); }
